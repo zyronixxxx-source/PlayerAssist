@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
@@ -32,42 +31,74 @@ public final class OrchardClient implements ClientModInitializer {
     }
 
     private static final class OrchardScreen extends Screen {
+        private OrchardModules.Category selected = OrchardModules.Category.COMBAT;
         private OrchardScreen() { super(Component.literal("Orchard Client")); }
+
+        private int left() { return this.width / 2 - 205; }
+        private int top() { return this.height / 2 - 135; }
 
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            int x = left(), y = top();
             g.fill(0, 0, this.width, this.height, 0xB8101218);
-            int left = this.width / 2 - 150;
-            int top = this.height / 2 - 115;
-            g.fill(left, top, left + 300, top + 230, 0xF0181D27);
-            g.fill(left, top, left + 300, top + 28, 0xFF26364A);
-            g.drawString(this.font, "ORCHARD", left + 12, top + 10, 0xFFFFFFFF, false);
-            g.drawString(this.font, "26.2 RECONSTRUCTION", left + 205, top + 10, 0xFFB7C7D8, false);
-            int y = top + 42;
-            for (OrchardModules.Module module : OrchardModules.all()) {
-                int color = module.enabled() ? 0xFF8BE0AE : 0xFFB9C1CC;
-                g.fill(left + 10, y - 4, left + 290, y + 17,
-                    module.enabled() ? 0xFF253B35 : 0xFF222A35);
-                g.drawString(this.font, module.name(), left + 18, y + 2, color, false);
-                g.drawString(this.font, module.enabled() ? "ON" : "OFF",
-                    left + 258, y + 2, color, false);
-                y += 25;
+            g.fill(x, y, x + 410, y + 270, 0xF0181D27);
+            g.fill(x, y, x + 410, y + 32, 0xFF26364A);
+            g.drawString(this.font, "ORCHARD", x + 14, y + 12, 0xFFFFFFFF, false);
+            g.drawString(this.font, "CLIENT 1.7.5  •  MC 26.2 PORT", x + 245, y + 12, 0xFFB7C7D8, false);
+
+            g.fill(x + 10, y + 42, x + 112, y + 258, 0xFF121720);
+            OrchardModules.Category[] categories = OrchardModules.Category.values();
+            for (int i = 0; i < categories.length; i++) {
+                int cy = y + 52 + i * 34;
+                boolean active = categories[i] == selected;
+                g.fill(x + 16, cy - 5, x + 106, cy + 21, active ? 0xFF354B63 : 0xFF202936);
+                g.drawString(this.font, title(categories[i]), x + 24, cy + 3,
+                    active ? 0xFFFFFFFF : 0xFFB9C1CC, false);
             }
-            g.drawString(this.font, "Click a module to toggle  •  Right Shift / Esc to close",
-                left + 12, top + 210, 0xFF9AA9B9, false);
+
+            g.drawString(this.font, title(selected) + " MODULES", x + 128, y + 47, 0xFFDCE7F2, false);
+            int row = 0;
+            for (OrchardModules.Module module : OrchardModules.byCategory(selected)) {
+                int ry = y + 68 + row * 29;
+                g.fill(x + 126, ry, x + 398, ry + 24,
+                    module.enabled() ? 0xFF253B35 : 0xFF222A35);
+                g.drawString(this.font, module.name(), x + 136, ry + 8,
+                    module.enabled() ? 0xFF8BE0AE : 0xFFE0E5EB, false);
+                g.drawString(this.font, module.enabled() ? "ON" : "OFF", x + 365, ry + 8,
+                    module.enabled() ? 0xFF8BE0AE : 0xFF9AA9B9, false);
+                row++;
+            }
+            g.drawString(this.font, "Click category to browse • Click module to toggle",
+                x + 12, y + 248, 0xFF9AA9B9, false);
+            g.drawString(this.font, "Right Shift / Esc: close", x + 278, y + 248, 0xFF9AA9B9, false);
             super.render(g, mouseX, mouseY, delta);
+        }
+
+        private static String title(OrchardModules.Category category) {
+            String s = category.name().toLowerCase();
+            return Character.toUpperCase(s.charAt(0)) + s.substring(1);
         }
 
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (button == 0) {
-                int left = this.width / 2 - 150;
-                int top = this.height / 2 - 115;
-                int index = ((int) mouseY - (top + 38)) / 25;
-                if (mouseX >= left + 8 && mouseX <= left + 292 && index >= 0 &&
-                    index < OrchardModules.all().size()) {
-                    OrchardModules.all().get(index).toggle();
-                    return true;
+                int x = left(), y = top();
+                OrchardModules.Category[] categories = OrchardModules.Category.values();
+                for (int i = 0; i < categories.length; i++) {
+                    int cy = y + 52 + i * 34;
+                    if (mouseX >= x + 16 && mouseX <= x + 106 && mouseY >= cy - 5 && mouseY <= cy + 21) {
+                        selected = categories[i];
+                        return true;
+                    }
+                }
+                int row = 0;
+                for (OrchardModules.Module module : OrchardModules.byCategory(selected)) {
+                    int ry = y + 68 + row * 29;
+                    if (mouseX >= x + 126 && mouseX <= x + 398 && mouseY >= ry && mouseY <= ry + 24) {
+                        module.toggle();
+                        return true;
+                    }
+                    row++;
                 }
             }
             return super.mouseClicked(mouseX, mouseY, button);
