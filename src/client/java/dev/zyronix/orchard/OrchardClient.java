@@ -18,6 +18,7 @@ public final class OrchardClient implements ClientModInitializer {
     public void onInitializeClient() {
         OrchardModules.registerDefaults();
         OrchardMovement.register();
+        OrchardAutoWeb.register();
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping(
             "key.orchard.open_menu", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC
