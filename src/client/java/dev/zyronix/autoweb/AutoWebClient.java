@@ -24,8 +24,8 @@ public final class AutoWebClient implements ClientModInitializer {
         AutoWebEngine.register();
         MoleFightEngine.register();
         menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_F4, KeyMapping.Category.MISC));
-        hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.toggle", InputConstants.Type.KEYSYM, InputConstants.KEY_G, KeyMapping.Category.MISC));
-        plateWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.toggle", InputConstants.Type.KEYSYM, InputConstants.KEY_H, KeyMapping.Category.MISC));
+        hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.toggle", InputConstants.Type.KEYSYM, AutoWebConfig.toggleKey, KeyMapping.Category.MISC));
+        plateWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.toggle", InputConstants.Type.KEYSYM, MoleFightConfig.toggleKey, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.consumeClick()) client.gui.setScreen(client.gui.screen() instanceof HitWebScreen ? null : new HitWebScreen());
             while (hitWebToggle.consumeClick()) { AutoWebConfig.enabled = !AutoWebConfig.enabled; AutoWebConfig.save(); }
@@ -53,19 +53,21 @@ public final class AutoWebClient implements ClientModInitializer {
                 setting2=addRenderableWidget(Button.builder(Component.literal("Delay: "+AutoWebConfig.delayTicks+" ticks"),b->{AutoWebConfig.delayTicks=(AutoWebConfig.delayTicks+1)%4;AutoWebConfig.save();setting2.setMessage(Component.literal("Delay: "+AutoWebConfig.delayTicks+" ticks"));}).bounds(x,y+62,250,24).build());
                 setting3=addRenderableWidget(Button.builder(Component.literal("Range: "+AutoWebConfig.range+" blocks"),b->{AutoWebConfig.range=AutoWebConfig.range>=6?2:AutoWebConfig.range+1;AutoWebConfig.save();setting3.setMessage(Component.literal("Range: "+AutoWebConfig.range+" blocks"));}).bounds(x,y+92,250,24).build());
                 addRenderableWidget(Button.builder(Component.literal("ROTATION: "+AutoWebConfig.rotation),b->{AutoWebConfig.rotation=AutoWebConfig.rotation==AutoWebConfig.Rotation.VISIBLE?AutoWebConfig.Rotation.SILENT:AutoWebConfig.Rotation.VISIBLE;AutoWebConfig.save();b.setMessage(Component.literal("ROTATION: "+AutoWebConfig.rotation));}).bounds(x,y+122,250,24).build());
-                back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+154,250,22).build());
+                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY CODE: "+AutoWebConfig.toggleKey),b->{AutoWebConfig.toggleKey=nextKey(AutoWebConfig.toggleKey);hitWebToggle.setKey(InputConstants.getKey(AutoWebConfig.toggleKey,0));KeyMapping.resetMapping();AutoWebConfig.save();b.setMessage(Component.literal("TOGGLE KEY CODE: "+AutoWebConfig.toggleKey));}).bounds(x,y+152,250,24).build());
+                back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+182,250,22).build());
             } else {
                 enabled=addRenderableWidget(Button.builder(plateEnabled(),b->{MoleFightConfig.enabled=!MoleFightConfig.enabled;MoleFightConfig.save();enabled.setMessage(plateEnabled());}).bounds(x,y,250,26).build());
                 setting1=addRenderableWidget(Button.builder(Component.literal("Rotation speed: "+MoleFightConfig.rotationSpeed),b->{MoleFightConfig.rotationSpeed=MoleFightConfig.rotationSpeed>=180?10:MoleFightConfig.rotationSpeed+10;MoleFightConfig.save();setting1.setMessage(Component.literal("Rotation speed: "+MoleFightConfig.rotationSpeed));}).bounds(x,y+32,250,24).build());
                 setting2=addRenderableWidget(Button.builder(Component.literal("Prediction: "+MoleFightConfig.predictionMs+" ms"),b->{MoleFightConfig.predictionMs=MoleFightConfig.predictionMs>=500?0:MoleFightConfig.predictionMs+50;MoleFightConfig.save();setting2.setMessage(Component.literal("Prediction: "+MoleFightConfig.predictionMs+" ms"));}).bounds(x,y+62,250,24).build());
                 setting3=addRenderableWidget(Button.builder(Component.literal("Placement delay: "+MoleFightConfig.placementDelay+" ticks"),b->{MoleFightConfig.placementDelay=(MoleFightConfig.placementDelay+1)%6;MoleFightConfig.save();setting3.setMessage(Component.literal("Placement delay: "+MoleFightConfig.placementDelay+" ticks"));}).bounds(x,y+92,250,24).build());
                 addRenderableWidget(Button.builder(Component.literal("Restore original slot: "+MoleFightConfig.restoreSlot),b->{MoleFightConfig.restoreSlot=!MoleFightConfig.restoreSlot;MoleFightConfig.save();b.setMessage(Component.literal("Restore original slot: "+MoleFightConfig.restoreSlot));}).bounds(x,y+122,250,24).build());
-                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: H"),b->b.setMessage(Component.literal("TOGGLE KEY: H (default)"))).bounds(x,y+152,250,24).build());
+                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY CODE: "+MoleFightConfig.toggleKey),b->{MoleFightConfig.toggleKey=nextKey(MoleFightConfig.toggleKey);plateWebToggle.setKey(InputConstants.getKey(MoleFightConfig.toggleKey,0));KeyMapping.resetMapping();MoleFightConfig.save();b.setMessage(Component.literal("TOGGLE KEY CODE: "+MoleFightConfig.toggleKey));}).bounds(x,y+152,250,24).build());
                 back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+182,250,22).build());
             }
         }
-        private static Component hitEnabled(){return Component.literal("HIT WEB: "+(AutoWebConfig.enabled?"ON":"OFF")+"  [G]");}
-        private static Component plateEnabled(){return Component.literal("PLATE HIT WEB: "+(MoleFightConfig.enabled?"ON":"OFF")+"  [H]");}
+        private static int nextKey(int current){return current==71?72:current==72?74:71;}
+        private static Component hitEnabled(){return Component.literal("HIT WEB: "+(AutoWebConfig.enabled?"ON":"OFF")+"  [key "+AutoWebConfig.toggleKey+"]");}
+        private static Component plateEnabled(){return Component.literal("PLATE HIT WEB: "+(MoleFightConfig.enabled?"ON":"OFF")+"  [key "+MoleFightConfig.toggleKey+"]");}
 
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
