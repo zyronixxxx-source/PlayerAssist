@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "autoweb",
+  "id": "hitweb",
   "version": "${version}",
-  "name": "AutoWeb",
-  "description": "Hit-triggered cobweb placement for Minecraft PvP.",
+  "name": "Hit Web",
+  "description": "Hit-triggered cobweb and pressure plate combo modules for Minecraft PvP.",
   "environment": "client",
   "entrypoints": { "client": ["dev.zyronix.autoweb.AutoWebClient"] },
   "mixins": [{ "config": "autoweb.mixins.json", "environment": "client" }],
