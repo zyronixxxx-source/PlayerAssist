@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class AutoWebClient implements ClientModInitializer {
@@ -75,15 +76,16 @@ public final class AutoWebClient implements ClientModInitializer {
             g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("plate")?111:81),0xFFFFFFFF,true);
             if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+84,0xFFAAAAAA,false);
         }
-        @Override public boolean mouseClicked(double mx,double my,int button) {
-            if(page.equals("home") && button==1) {
+        @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            double mx=event.x(), my=event.y();
+            if(page.equals("home") && event.button()==1) {
                 int x=width/2-125;
                 if(mx>=x&&mx<=x+250) {
                     if(my>=height/2-48&&my<=height/2-18){page="hit";init();return true;}
                     if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;}
                 }
             }
-            return super.mouseClicked(mx,my,button);
+            return super.mouseClicked(event,doubleClick);
         }
         @Override public void onClose(){minecraft.gui.setScreen(null);}
         @Override public boolean isPauseScreen(){return false;}
