@@ -1,7 +1,7 @@
-name: Build AutoWeb
+name: Build Hit Web
 on:
   push:
-    branches: [ "autoweb-standalone" ]
+    branches: [ "autoweb-standalone", "hitweb-molefight-combo" ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,6 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: AutoWeb-Minecraft-26.2
+          name: HitWeb-Minecraft-26.2
           path: build/libs/*.jar
           if-no-files-found: error
