@@ -15,3 +15,5 @@ Note: the initial implementation is a prototype. Actual successful hit confirmat
 Combined Hit Web build: F4 opens a black two-module menu for Hit Web and Pressure Plate Hit Web. Default toggles: G and H.
 
 Build retry after updating 26.2 input-event handling.
+
+Module toggle keys can be cycled in each module's settings page (G/J/K key codes).
