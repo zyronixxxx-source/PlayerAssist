@@ -10,3 +10,6 @@ Standalone Fabric client mod. Press **F4** for settings.
 Build with Java 25 and Gradle 9.6.1: `gradle clean build`.
 
 Note: the initial implementation is a prototype. Actual successful hit confirmation is client-side attack-hook based; server acceptance, placement geometry, and silent/replay rotation require in-game verification. The Silent option currently uses a short local rotation window and is not yet a packet-silent implementation.
+
+
+Combined Hit Web build: F4 opens a black two-module menu for Hit Web and Pressure Plate Hit Web. Default toggles: G and H.
