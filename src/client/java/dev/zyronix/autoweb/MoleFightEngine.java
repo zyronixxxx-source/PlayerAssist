@@ -90,9 +90,12 @@ public final class MoleFightEngine {
         LocalPlayer p=mc.player;
         if (p==null || lockedPlatePos==null || findWeb(p)<0) { reset(); return; }
         p.getInventory().setSelectedSlot(webSlot);
-        // Vanilla placement on a pressure plate's top face creates the cobweb in the
-        // block above it; two solid blocks cannot occupy the same block cell.
-        BlockHitResult hit=new BlockHitResult(Vec3.atCenterOf(lockedPlatePos),Direction.UP,lockedPlatePos,false);
+        // Click the TOP FACE of the pressure plate. Vanilla's placement context
+        // resolves the cobweb into lockedPlatePos.above(), never into the plate cell.
+        Vec3 topFace = new Vec3(lockedPlatePos.getX() + 0.5,
+                lockedPlatePos.getY() + 1.0,
+                lockedPlatePos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(topFace, Direction.UP, lockedPlatePos, false);
         mc.gameMode.useItemOn(p,InteractionHand.MAIN_HAND,hit);
         if (MoleFightConfig.restoreSlot && originalSlot>=0) {
             restoreTicks=2;
