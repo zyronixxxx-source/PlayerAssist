@@ -14,7 +14,12 @@ public final class AutoWebConfig {
     public static boolean enabled = true;
     public static int toggleKey = 71;
     public static Placement placement = Placement.FEET;
+    // Kept for backwards config compatibility. Silent rotation is no longer used.
     public static Rotation rotation = Rotation.VISIBLE;
+    public static boolean visibleAim = true;
+    public static int rotationSpeed = 18;
+    public static boolean smoothRotation = true;
+    public static boolean restorePreviousView = true;
     public static int delayTicks = 0;
     public static int range = 4;
     private static Path path;
@@ -29,7 +34,11 @@ public final class AutoWebConfig {
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
             toggleKey = Math.max(1, Math.min(348, Integer.parseInt(p.getProperty("toggleKey", "71"))));
             placement = enumValue(Placement.class, p.getProperty("placement"), Placement.FEET);
-            rotation = enumValue(Rotation.class, p.getProperty("rotation"), Rotation.VISIBLE);
+            rotation = Rotation.VISIBLE;
+            visibleAim = Boolean.parseBoolean(p.getProperty("visibleAim", "true"));
+            rotationSpeed = Math.max(1, Math.min(180, Integer.parseInt(p.getProperty("rotationSpeed", "18"))));
+            smoothRotation = Boolean.parseBoolean(p.getProperty("smoothRotation", "true"));
+            restorePreviousView = Boolean.parseBoolean(p.getProperty("restorePreviousView", "true"));
             delayTicks = Math.max(0, Math.min(3, Integer.parseInt(p.getProperty("delayTicks", "0"))));
             range = Math.max(2, Math.min(6, Integer.parseInt(p.getProperty("range", "4"))));
         } catch (Exception e) { System.err.println("[AutoWeb] Config load failed: " + e.getMessage()); }
@@ -43,7 +52,11 @@ public final class AutoWebConfig {
         p.setProperty("enabled", Boolean.toString(enabled));
         p.setProperty("toggleKey", Integer.toString(toggleKey));
         p.setProperty("placement", placement.name());
-        p.setProperty("rotation", rotation.name());
+        p.setProperty("rotation", "VISIBLE");
+        p.setProperty("visibleAim", Boolean.toString(visibleAim));
+        p.setProperty("rotationSpeed", Integer.toString(rotationSpeed));
+        p.setProperty("smoothRotation", Boolean.toString(smoothRotation));
+        p.setProperty("restorePreviousView", Boolean.toString(restorePreviousView));
         p.setProperty("delayTicks", Integer.toString(delayTicks));
         p.setProperty("range", Integer.toString(range));
         try {
