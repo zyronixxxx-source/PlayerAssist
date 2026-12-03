@@ -1,7 +1,12 @@
-# Orchard Client — Minecraft 26.2 Port
+# AutoWeb (Minecraft 26.2)
 
-Reconstruction project based on the user-provided Orchard Client 1.7.5 (Minecraft 1.21.11) reference JAR.
+Standalone Fabric client mod. Press **F4** for settings.
 
-Target: Minecraft 26.2, Fabric, Java 25.
+- Trigger is attack-hit hook only; no proximity trigger and no hold-to-place.
+- Searches only hotbar slots 1–9; does nothing when no cobweb is present.
+- Settings: Feet/Head placement, Visible/Silent rotation mode, delay, range.
+- Config stored at `config/autoweb.properties`.
 
-The reference JAR is not source code; its obfuscated bytecode must be reverse-engineered and reimplemented against the 26.2 APIs. This repository contains the port/build scaffold. It is not yet a feature-complete port and no release JAR is available until CI succeeds.
+Build with Java 25 and Gradle 9.6.1: `gradle clean build`.
+
+Note: the initial implementation is a prototype. Actual successful hit confirmation is client-side attack-hook based; server acceptance, placement geometry, and silent/replay rotation require in-game verification. The Silent option currently uses a short local rotation window and is not yet a packet-silent implementation.
