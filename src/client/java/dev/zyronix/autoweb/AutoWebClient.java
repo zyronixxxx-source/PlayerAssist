@@ -13,106 +13,79 @@ import net.minecraft.network.chat.Component;
 
 public final class AutoWebClient implements ClientModInitializer {
     private static KeyMapping menuKey;
+    private static KeyMapping hitWebToggle;
+    private static KeyMapping plateWebToggle;
 
     @Override
     public void onInitializeClient() {
         AutoWebConfig.load();
+        MoleFightConfig.load();
         AutoWebEngine.register();
-        menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.autoweb.menu",
-            InputConstants.Type.KEYSYM,
-            InputConstants.KEY_F4,
-            KeyMapping.Category.MISC
-        ));
+        MoleFightEngine.register();
+        menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_F4, KeyMapping.Category.MISC));
+        hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.toggle", InputConstants.Type.KEYSYM, InputConstants.KEY_G, KeyMapping.Category.MISC));
+        plateWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.toggle", InputConstants.Type.KEYSYM, InputConstants.KEY_H, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (menuKey.consumeClick()) {
-                client.gui.setScreen(client.gui.screen() instanceof ConfigScreen ? null : new ConfigScreen());
-            }
+            while (menuKey.consumeClick()) client.gui.setScreen(client.gui.screen() instanceof HitWebScreen ? null : new HitWebScreen());
+            while (hitWebToggle.consumeClick()) { AutoWebConfig.enabled = !AutoWebConfig.enabled; AutoWebConfig.save(); }
+            while (plateWebToggle.consumeClick()) { MoleFightConfig.enabled = !MoleFightConfig.enabled; MoleFightConfig.save(); }
         });
-        System.out.println("[AutoWeb] Loaded. Press F4 for settings.");
+        System.out.println("[HitWeb] Loaded. F4 opens the module menu.");
     }
 
-    private static final class ConfigScreen extends Screen {
-        private Button placementButton;
-        private Button rotationButton;
-        private Button delayButton;
-        private Button rangeButton;
+    private static final class HitWebScreen extends Screen {
+        private String page = "home";
+        private Button first, second, enabled, setting1, setting2, setting3, back;
 
-        ConfigScreen() {
-            super(Component.literal("AutoWeb Settings"));
+        HitWebScreen() { super(Component.literal("Hit Web")); }
+
+        @Override protected void init() {
+            clearWidgets();
+            int x=width/2-125, y=height/2-48;
+            if (page.equals("home")) {
+                first=addRenderableWidget(Button.builder(Component.literal("HIT WEB  ›"), b->{page="hit";init();}).bounds(x,y,250,30).build());
+                second=addRenderableWidget(Button.builder(Component.literal("PRESSURE PLATE HIT WEB  ›"), b->{page="plate";init();}).bounds(x,y+40,250,30).build());
+                addRenderableWidget(Button.builder(Component.literal("CLOSE"), b->onClose()).bounds(x,y+88,250,22).build());
+            } else if (page.equals("hit")) {
+                enabled=addRenderableWidget(Button.builder(hitEnabled(),b->{AutoWebConfig.enabled=!AutoWebConfig.enabled;AutoWebConfig.save();enabled.setMessage(hitEnabled());}).bounds(x,y,250,26).build());
+                setting1=addRenderableWidget(Button.builder(Component.literal("Placement: "+AutoWebConfig.placement),b->{AutoWebConfig.placement=AutoWebConfig.placement==AutoWebConfig.Placement.FEET?AutoWebConfig.Placement.HEAD:AutoWebConfig.Placement.FEET;AutoWebConfig.save();setting1.setMessage(Component.literal("Placement: "+AutoWebConfig.placement));}).bounds(x,y+32,250,24).build());
+                setting2=addRenderableWidget(Button.builder(Component.literal("Delay: "+AutoWebConfig.delayTicks+" ticks"),b->{AutoWebConfig.delayTicks=(AutoWebConfig.delayTicks+1)%4;AutoWebConfig.save();setting2.setMessage(Component.literal("Delay: "+AutoWebConfig.delayTicks+" ticks"));}).bounds(x,y+62,250,24).build());
+                setting3=addRenderableWidget(Button.builder(Component.literal("Range: "+AutoWebConfig.range+" blocks"),b->{AutoWebConfig.range=AutoWebConfig.range>=6?2:AutoWebConfig.range+1;AutoWebConfig.save();setting3.setMessage(Component.literal("Range: "+AutoWebConfig.range+" blocks"));}).bounds(x,y+92,250,24).build());
+                addRenderableWidget(Button.builder(Component.literal("ROTATION: "+AutoWebConfig.rotation),b->{AutoWebConfig.rotation=AutoWebConfig.rotation==AutoWebConfig.Rotation.VISIBLE?AutoWebConfig.Rotation.SILENT:AutoWebConfig.Rotation.VISIBLE;AutoWebConfig.save();b.setMessage(Component.literal("ROTATION: "+AutoWebConfig.rotation));}).bounds(x,y+122,250,24).build());
+                back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+154,250,22).build());
+            } else {
+                enabled=addRenderableWidget(Button.builder(plateEnabled(),b->{MoleFightConfig.enabled=!MoleFightConfig.enabled;MoleFightConfig.save();enabled.setMessage(plateEnabled());}).bounds(x,y,250,26).build());
+                setting1=addRenderableWidget(Button.builder(Component.literal("Rotation speed: "+MoleFightConfig.rotationSpeed),b->{MoleFightConfig.rotationSpeed=MoleFightConfig.rotationSpeed>=180?10:MoleFightConfig.rotationSpeed+10;MoleFightConfig.save();setting1.setMessage(Component.literal("Rotation speed: "+MoleFightConfig.rotationSpeed));}).bounds(x,y+32,250,24).build());
+                setting2=addRenderableWidget(Button.builder(Component.literal("Prediction: "+MoleFightConfig.predictionMs+" ms"),b->{MoleFightConfig.predictionMs=MoleFightConfig.predictionMs>=500?0:MoleFightConfig.predictionMs+50;MoleFightConfig.save();setting2.setMessage(Component.literal("Prediction: "+MoleFightConfig.predictionMs+" ms"));}).bounds(x,y+62,250,24).build());
+                setting3=addRenderableWidget(Button.builder(Component.literal("Placement delay: "+MoleFightConfig.placementDelay+" ticks"),b->{MoleFightConfig.placementDelay=(MoleFightConfig.placementDelay+1)%6;MoleFightConfig.save();setting3.setMessage(Component.literal("Placement delay: "+MoleFightConfig.placementDelay+" ticks"));}).bounds(x,y+92,250,24).build());
+                addRenderableWidget(Button.builder(Component.literal("Restore original slot: "+MoleFightConfig.restoreSlot),b->{MoleFightConfig.restoreSlot=!MoleFightConfig.restoreSlot;MoleFightConfig.save();b.setMessage(Component.literal("Restore original slot: "+MoleFightConfig.restoreSlot));}).bounds(x,y+122,250,24).build());
+                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: H"),b->b.setMessage(Component.literal("TOGGLE KEY: H (default)"))).bounds(x,y+152,250,24).build());
+                back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+182,250,22).build());
+            }
         }
+        private static Component hitEnabled(){return Component.literal("HIT WEB: "+(AutoWebConfig.enabled?"ON":"OFF")+"  [G]");}
+        private static Component plateEnabled(){return Component.literal("PLATE HIT WEB: "+(MoleFightConfig.enabled?"ON":"OFF")+"  [H]");}
 
-        @Override
-        protected void init() {
-            int x = width / 2 - 110;
-            int y = height / 2 - 65;
-            placementButton = addRenderableWidget(Button.builder(placementLabel(), button -> {
-                AutoWebConfig.placement = AutoWebConfig.placement == AutoWebConfig.Placement.FEET
-                    ? AutoWebConfig.Placement.HEAD : AutoWebConfig.Placement.FEET;
-                AutoWebConfig.save();
-                updateLabels();
-            }).bounds(x, y, 220, 20).build());
-
-            rotationButton = addRenderableWidget(Button.builder(rotationLabel(), button -> {
-                AutoWebConfig.rotation = AutoWebConfig.rotation == AutoWebConfig.Rotation.VISIBLE
-                    ? AutoWebConfig.Rotation.SILENT : AutoWebConfig.Rotation.VISIBLE;
-                AutoWebConfig.save();
-                updateLabels();
-            }).bounds(x, y + 25, 220, 20).build());
-
-            delayButton = addRenderableWidget(Button.builder(delayLabel(), button -> {
-                AutoWebConfig.delayTicks = (AutoWebConfig.delayTicks + 1) % 4;
-                AutoWebConfig.save();
-                updateLabels();
-            }).bounds(x, y + 50, 220, 20).build());
-
-            rangeButton = addRenderableWidget(Button.builder(rangeLabel(), button -> {
-                AutoWebConfig.range = AutoWebConfig.range >= 6 ? 2 : AutoWebConfig.range + 1;
-                AutoWebConfig.save();
-                updateLabels();
-            }).bounds(x, y + 75, 220, 20).build());
-
-            addRenderableWidget(Button.builder(Component.literal("Done"), button -> onClose())
-                .bounds(x, y + 105, 220, 20).build());
+        @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
+            g.fill(0,0,width,height,0xE9000000);
+            g.fill(width/2-145,height/2-(page.equals("plate")?125:95),width/2+145,height/2+(page.equals("plate")?125:95),0xFF101014);
+            g.fill(width/2-145,height/2-(page.equals("plate")?125:95),width/2+145,height/2-(page.equals("plate")?122:92),0xFF8B5CF6);
+            super.extractRenderState(g,mx,my,pt);
+            String heading=page.equals("home")?"HIT WEB CLIENT":page.equals("hit")?"HIT WEB CONFIG":"PRESSURE PLATE HIT WEB";
+            g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("plate")?111:81),0xFFFFFFFF,true);
+            if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+84,0xFFAAAAAA,false);
         }
-
-        private static Component placementLabel() {
-            return Component.literal("Placement: " + AutoWebConfig.placement);
+        @Override public boolean mouseClicked(double mx,double my,int button) {
+            if(page.equals("home") && button==1) {
+                int x=width/2-125;
+                if(mx>=x&&mx<=x+250) {
+                    if(my>=height/2-48&&my<=height/2-18){page="hit";init();return true;}
+                    if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;}
+                }
+            }
+            return super.mouseClicked(mx,my,button);
         }
-
-        private static Component rotationLabel() {
-            return Component.literal("Rotation: " + AutoWebConfig.rotation);
-        }
-
-        private static Component delayLabel() {
-            return Component.literal("Delay: " + AutoWebConfig.delayTicks + " ticks");
-        }
-
-        private static Component rangeLabel() {
-            return Component.literal("Range: " + AutoWebConfig.range + " blocks");
-        }
-
-        private void updateLabels() {
-            placementButton.setMessage(placementLabel());
-            rotationButton.setMessage(rotationLabel());
-            delayButton.setMessage(delayLabel());
-            rangeButton.setMessage(rangeLabel());
-        }
-
-        @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-            graphics.text(font, "AUTOWEB SETTINGS", width / 2 - 55, height / 2 - 83, 0xFFFFFFFF, true);
-        }
-
-        @Override
-        public void onClose() {
-            minecraft.gui.setScreen(null);
-        }
-
-        @Override
-        public boolean isPauseScreen() {
-            return false;
-        }
+        @Override public void onClose(){minecraft.gui.setScreen(null);}
+        @Override public boolean isPauseScreen(){return false;}
     }
 }
