@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 public final class AutoWebConfig {
     public enum Placement { FEET, HEAD }
     public enum Rotation { VISIBLE, SILENT }
+    public static boolean enabled = true;
     public static Placement placement = Placement.FEET;
     public static Rotation rotation = Rotation.VISIBLE;
     public static int delayTicks = 0;
@@ -24,6 +25,7 @@ public final class AutoWebConfig {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
+            enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
             placement = enumValue(Placement.class, p.getProperty("placement"), Placement.FEET);
             rotation = enumValue(Rotation.class, p.getProperty("rotation"), Rotation.VISIBLE);
             delayTicks = Math.max(0, Math.min(3, Integer.parseInt(p.getProperty("delayTicks", "0"))));
@@ -36,6 +38,7 @@ public final class AutoWebConfig {
     public static void save() {
         if (path == null) path = Minecraft.getInstance().gameDirectory.toPath().resolve("config/autoweb.properties");
         Properties p = new Properties();
+        p.setProperty("enabled", Boolean.toString(enabled));
         p.setProperty("placement", placement.name());
         p.setProperty("rotation", rotation.name());
         p.setProperty("delayTicks", Integer.toString(delayTicks));
