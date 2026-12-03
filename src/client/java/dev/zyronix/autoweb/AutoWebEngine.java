@@ -27,7 +27,7 @@ public final class AutoWebEngine {
     /** Called only by the post-attack hook. It never scans for nearby targets. */
     public static void onPlayerHit(Player target) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || target == null || target == mc.player || !target.isAlive()) return;
+        if (!AutoWebConfig.enabled || mc.player == null || target == null || target == mc.player || !target.isAlive()) return;
         if (cobwebSlot(mc.player) < 0) return;
         pending = target;
         wait = AutoWebConfig.delayTicks;
