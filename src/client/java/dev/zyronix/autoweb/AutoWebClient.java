@@ -77,11 +77,11 @@ public final class AutoWebClient implements ClientModInitializer {
 
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
-            g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("home")?95:165),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
-            g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?92:page.equals("home")?92:162),0xFF8B5CF6);
+            g.fill(width/2-145,height/2-(page.equals("home")?95:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
+            g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?92:197),0xFF8B5CF6);
             super.extractRenderState(g,mx,my,pt);
             String heading=page.equals("home")?"HIT WEB CLIENT":page.equals("hit")?"HIT WEB CONFIG":"PRESSURE PLATE HIT WEB";
-            g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?81:page.equals("home")?81:151),0xFFFFFFFF,true);
+            g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?81:186),0xFFFFFFFF,true);
             if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+84,0xFFAAAAAA,false);
         }
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
