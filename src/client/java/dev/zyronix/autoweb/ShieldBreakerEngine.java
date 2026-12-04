@@ -62,14 +62,14 @@ public final class ShieldBreakerEngine {
             ShieldBreakerConfig.lastEligibilityMs = 0;
             ShieldBreakerConfig.lastAttackExecutionMs = 0;
             ShieldBreakerConfig.lastConfirmationMs = 0;
-            ShieldBreakerConfig.lastDelayReason = "Detected; processing client tick";
+            setDelayReason("Detected; processing client tick");
         }
         if (queuedTarget != target) return;
 
         long now = System.nanoTime();
         long elapsedMs = (now - activationDetectedAtNanos) / 1_000_000L;
         if (elapsedMs < ShieldBreakerConfig.delayMs) {
-            ShieldBreakerConfig.lastDelayReason = "Configured delay";
+            setDelayReason("Configured delay");
             return;
         }
         if (!axeResolved) {
@@ -79,34 +79,34 @@ public final class ShieldBreakerEngine {
             axeResolved = true;
         }
         if (queuedAxeSlot < 0) {
-            ShieldBreakerConfig.lastDelayReason = "No hotbar axe";
+            setDelayReason("No hotbar axe");
             notify(mc, "Shield detected: no hotbar axe");
             queuedTarget = null;
             return;
         }
         if (!ShieldBreakerConfig.autoAttack) {
-            ShieldBreakerConfig.lastDelayReason = "Auto Attack disabled";
+            setDelayReason("Auto Attack disabled");
             notify(mc, "Shield detected");
             queuedTarget = null;
             return;
         }
         if (self.distanceTo(target) > ShieldBreakerConfig.targetRange) {
-            ShieldBreakerConfig.lastDelayReason = "Target outside configured range";
+            setDelayReason("Target outside configured range");
             return;
         }
         if (self.getAttackStrengthScale(0.0F) < 1.0F) {
-            ShieldBreakerConfig.lastDelayReason = "Waiting for vanilla attack cooldown";
+            setDelayReason("Waiting for vanilla attack cooldown");
             return;
         }
         ShieldBreakerConfig.lastEligibilityMs = elapsedMs;
-        ShieldBreakerConfig.lastDelayReason = "Attack eligible";
+        setDelayReason("Attack eligible");
 
         originalSlot = self.getInventory().getSelectedSlot();
         axeSlot = queuedAxeSlot;
         if (ShieldBreakerConfig.autoAxeSwitch && ShieldBreakerConfig.visibleSlotSwitching)
             self.getInventory().setSelectedSlot(axeSlot);
         if (!isAxe(self.getMainHandItem())) {
-            ShieldBreakerConfig.lastDelayReason = "Axe not selected; attack cancelled";
+            setDelayReason("Axe not selected; attack cancelled");
             queuedTarget = null;
             return;
         }
@@ -165,11 +165,24 @@ public final class ShieldBreakerEngine {
             mc.player.getInventory().setSelectedSlot(originalSlot);
         if (activationDetectedAtNanos != 0L)
             ShieldBreakerConfig.lastConfirmationMs = (System.nanoTime() - activationDetectedAtNanos) / 1_000_000L;
+        if (ShieldBreakerConfig.diagnostics) {
+            System.out.println("[MOLEFIGHT timing] detection=" + ShieldBreakerConfig.lastDetectionMs
+                + "ms axe=" + ShieldBreakerConfig.lastAxeSelectionMs + "ms eligible="
+                + ShieldBreakerConfig.lastEligibilityMs + "ms attack="
+                + ShieldBreakerConfig.lastAttackExecutionMs + "ms confirmation="
+                + ShieldBreakerConfig.lastConfirmationMs + "ms");
+        }
         if (observed) notify(mc, "§e" + message);
         else if (ShieldBreakerConfig.notifications) notify(mc, "§e" + message);
         waitingForConfirmation = false; pendingTarget = null; queuedTarget = null;
         originalSlot = -1; axeSlot = -1; queuedAxeSlot = -1; axeResolved = false;
         activationDetectedAtNanos = 0L; confirmationDeadlineNanos = 0L;
+    }
+
+    private static void setDelayReason(String reason) {
+        if (!reason.equals(ShieldBreakerConfig.lastDelayReason) && ShieldBreakerConfig.diagnostics)
+            System.out.println("[MOLEFIGHT timing] " + reason);
+        ShieldBreakerConfig.lastDelayReason = reason;
     }
 
     private static void notify(Minecraft mc, String message) {
