@@ -115,7 +115,7 @@ public final class AutoWebClient implements ClientModInitializer {
             g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
             g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?162:197),0xFF8B5CF6);
             super.extractRenderState(g,mx,my,pt);
-            String heading=page.equals("home")?"HIT WEB CLIENT":page.equals("hit")?"HIT WEB CONFIG":"PRESSURE PLATE HIT WEB";
+            String heading=page.equals("home")?"MOLEFIGHT CLIENT":page.equals("hit")?"HIT WEB CONFIG":page.equals("plate")?"PRESSURE PLATE HIT WEB":"HYBRID TRIGGERBOT";
             g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?-151:186),0xFFFFFFFF,true);
             if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+151,0xFFAAAAAA,false);
         }
