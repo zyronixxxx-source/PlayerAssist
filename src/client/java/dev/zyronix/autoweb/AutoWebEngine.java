@@ -114,6 +114,12 @@ public final class AutoWebEngine {
         if(AutoWebConfig.visibleAim) {
             if(!rotateToward(p,targetYaw,targetPitch,AutoWebConfig.rotationSpeed,AutoWebConfig.smoothRotation)) return;
         } else if(!isAligned(p,targetYaw,targetPitch,1.5f)) { clear(); return; }
+        BlockPos placementPos=savedHit.getBlockPos().relative(savedHit.getDirection());
+        if (AutoWebConfig.invalidPlacementProtection && !WebPlacementSafety.isReplaceableAndDry(mc.level,placementPos)) { clear(); return; }
+        if (AutoWebConfig.waterDetection && WebPlacementSafety.isWet(mc.level,placementPos)) { clear(); return; }
+        if (AutoWebConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(mc.level,placementPos)) { clear(); return; }
+        if (pending!=null && AutoWebConfig.alreadyTrappedTargetProtection
+                && WebPlacementSafety.targetAlreadyTrapped(mc.level,pending)) { clear(); return; }
         mc.gameMode.useItemOn(p,InteractionHand.MAIN_HAND,savedHit);
         pending=null; savedHit=null;
         if(AutoWebConfig.restorePreviousView) phase=3;
