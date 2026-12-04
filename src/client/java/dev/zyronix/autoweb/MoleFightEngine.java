@@ -28,6 +28,7 @@ public final class MoleFightEngine {
         if(!MoleFightConfig.enabled||mc.player==null||target==null||target==mc.player||!target.isAlive())return;
         int ps=findPlate(mc.player),ws=findWeb(mc.player);
         if(ps<0||ws<0)return;
+        if(MoleFightConfig.alreadyTrappedTargetProtection && WebPlacementSafety.targetAlreadyTrapped(mc.level,target))return;
         pending=target;plateSlot=ps;webSlot=ws;delay=MoleFightConfig.placementDelay;phase=0;
     }
     private static int findPlate(LocalPlayer p){
@@ -48,8 +49,19 @@ public final class MoleFightEngine {
         if(t==null||!t.isAlive()||p.distanceTo(t)>4.5||findPlate(p)<0||findWeb(p)<0){reset();return;}
         Vec3 predicted=t.position().add(t.getDeltaMovement().scale(MoleFightConfig.predictionMs/1000.0*20.0));
         lockedPlatePos=BlockPos.containing(predicted.x,t.getBoundingBox().minY,predicted.z);
-        BlockPos support=lockedPlatePos.below();
-        if(!mc.level.getBlockState(support).isSolid()||!mc.level.getBlockState(lockedPlatePos).canBeReplaced()){reset();return;}
+        if (!validPlatePosition(mc,lockedPlatePos) && MoleFightConfig.alternativePositionSearch) {
+            BlockPos base=lockedPlatePos;
+            lockedPlatePos=null;
+            for(Direction d:new Direction[]{Direction.NORTH,Direction.SOUTH,Direction.EAST,Direction.WEST}) {
+                BlockPos candidate=base.relative(d);
+                if(validPlatePosition(mc,candidate)){lockedPlatePos=candidate;break;}
+            }
+        }
+        if(lockedPlatePos==null || !validPlatePosition(mc,lockedPlatePos)){reset();return;}
+        BlockPos webSpace=lockedPlatePos.above();
+        if(MoleFightConfig.invalidPlacementProtection && !WebPlacementSafety.isReplaceableAndDry(mc.level,webSpace)){reset();return;}
+        if(MoleFightConfig.waterDetection && WebPlacementSafety.isWet(mc.level,webSpace)){reset();return;}
+        if(MoleFightConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(mc.level,webSpace)){reset();return;}
         // Save the exact block and both click contexts once. Never recompute between phases.
         Vec3 plateHit=Vec3.atCenterOf(support).add(0,0.5,0);
         savedPlateHit=new BlockHitResult(plateHit,Direction.UP,support,false);
@@ -60,6 +72,13 @@ public final class MoleFightEngine {
         targetPitch=(float)-Math.toDegrees(Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)));
         savedYaw=p.getYRot();savedPitch=p.getXRot();originalSlot=p.getInventory().getSelectedSlot();
         phase=1;
+    }
+    private static boolean validPlatePosition(Minecraft mc,BlockPos pos) {
+        BlockPos support=pos.below();
+        boolean replaceable=mc.level.getBlockState(pos).canBeReplaced();
+        if(!replaceable || !mc.level.getBlockState(support).isSolid())return false;
+        if(MoleFightConfig.waterDetection && (WebPlacementSafety.isWet(mc.level,pos)||WebPlacementSafety.isWet(mc.level,support)))return false;
+        return true;
     }
     private static void aim(Minecraft mc){
         LocalPlayer p=mc.player;
@@ -73,13 +92,18 @@ public final class MoleFightEngine {
         LocalPlayer p=mc.player;
         if(p==null||findPlate(p)<0||savedPlateHit==null){reset();return;}
         p.getInventory().setSelectedSlot(plateSlot);
+        if(!validPlatePosition(mc,lockedPlatePos)){reset();return;}
         mc.gameMode.useItemOn(p,InteractionHand.MAIN_HAND,savedPlateHit);
-        // No rotation call here or in the web phase: retain the same view and locked target.
+        // Recheck the locally predicted placement before proceeding to the web step.
         phase=3;
     }
     private static void placeWeb(Minecraft mc){
         LocalPlayer p=mc.player;
         if(p==null||findWeb(p)<0||savedWebHit==null){reset();return;}
+        BlockPos webSpace=lockedPlatePos.above();
+        if(MoleFightConfig.invalidPlacementProtection && !WebPlacementSafety.isReplaceableAndDry(mc.level,webSpace)){reset();return;}
+        if(MoleFightConfig.waterDetection && WebPlacementSafety.isWet(mc.level,webSpace)){reset();return;}
+        if(MoleFightConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(mc.level,webSpace)){reset();return;}
         p.getInventory().setSelectedSlot(webSlot);
         mc.gameMode.useItemOn(p,InteractionHand.MAIN_HAND,savedWebHit);
         pending=null;savedPlateHit=null;savedWebHit=null;
