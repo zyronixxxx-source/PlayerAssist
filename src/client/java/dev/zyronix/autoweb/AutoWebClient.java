@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 public final class AutoWebClient implements ClientModInitializer {
@@ -43,6 +44,7 @@ public final class AutoWebClient implements ClientModInitializer {
     private static final class HitWebScreen extends Screen {
         private String page = "home";
         private Button first, second, enabled, setting1, setting2, setting3, back;
+        private String captureTarget = null;
 
         HitWebScreen() { super(Component.literal("Hit Web")); }
 
@@ -63,7 +65,7 @@ public final class AutoWebClient implements ClientModInitializer {
                 addRenderableWidget(Button.builder(Component.literal("Rotation Speed: "+AutoWebConfig.rotationSpeed),b->{AutoWebConfig.rotationSpeed=AutoWebConfig.rotationSpeed>=60?5:AutoWebConfig.rotationSpeed+5;AutoWebConfig.save();b.setMessage(Component.literal("Rotation Speed: "+AutoWebConfig.rotationSpeed));}).bounds(x,y+125,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("Smooth Rotation: "+AutoWebConfig.smoothRotation),b->{AutoWebConfig.smoothRotation=!AutoWebConfig.smoothRotation;AutoWebConfig.save();b.setMessage(Component.literal("Smooth Rotation: "+AutoWebConfig.smoothRotation));}).bounds(x,y+150,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("Restore Previous View: "+AutoWebConfig.restorePreviousView),b->{AutoWebConfig.restorePreviousView=!AutoWebConfig.restorePreviousView;AutoWebConfig.save();b.setMessage(Component.literal("Restore Previous View: "+AutoWebConfig.restorePreviousView));}).bounds(x,y+175,250,22).build());
-                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+AutoWebConfig.toggleKey),b->{AutoWebConfig.toggleKey=nextKey(AutoWebConfig.toggleKey);hitWebToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(AutoWebConfig.toggleKey));KeyMapping.resetMapping();AutoWebConfig.save();b.setMessage(Component.literal("TOGGLE KEY: "+AutoWebConfig.toggleKey));}).bounds(x,y+200,250,22).build());
+                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+AutoWebConfig.toggleKey+" [bind]"),b->{captureTarget="hit";b.setMessage(Component.literal("PRESS ANY KEY"));}).bounds(x,y+200,250,22).build());
                 back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+225,250,22).build());
             } else if (page.equals("trigger")) {
                 enabled=addRenderableWidget(Button.builder(Component.literal("TRIGGERBOT: "+(TriggerBotConfig.enabled?"ON":"OFF")),b->{TriggerBotConfig.enabled=!TriggerBotConfig.enabled;TriggerBotConfig.save();b.setMessage(Component.literal("TRIGGERBOT: "+(TriggerBotConfig.enabled?"ON":"OFF")));}).bounds(x,y,250,22).build());
@@ -84,14 +86,28 @@ public final class AutoWebClient implements ClientModInitializer {
                 addRenderableWidget(Button.builder(Component.literal("Restore Original Slot: "+MoleFightConfig.restoreSlot),b->{MoleFightConfig.restoreSlot=!MoleFightConfig.restoreSlot;MoleFightConfig.save();b.setMessage(Component.literal("Restore Original Slot: "+MoleFightConfig.restoreSlot));}).bounds(x,y+125,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("Smooth Rotation: "+MoleFightConfig.smoothRotation),b->{MoleFightConfig.smoothRotation=!MoleFightConfig.smoothRotation;MoleFightConfig.save();b.setMessage(Component.literal("Smooth Rotation: "+MoleFightConfig.smoothRotation));}).bounds(x,y+150,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("Restore Previous View: "+MoleFightConfig.restorePreviousView),b->{MoleFightConfig.restorePreviousView=!MoleFightConfig.restorePreviousView;MoleFightConfig.save();b.setMessage(Component.literal("Restore Previous View: "+MoleFightConfig.restorePreviousView));}).bounds(x,y+175,250,22).build());
-                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+MoleFightConfig.toggleKey),b->{MoleFightConfig.toggleKey=nextKey(MoleFightConfig.toggleKey);plateWebToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(MoleFightConfig.toggleKey));KeyMapping.resetMapping();MoleFightConfig.save();b.setMessage(Component.literal("TOGGLE KEY: "+MoleFightConfig.toggleKey));}).bounds(x,y+200,250,22).build());
+                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+MoleFightConfig.toggleKey+" [bind]"),b->{captureTarget="plate";b.setMessage(Component.literal("PRESS ANY KEY"));}).bounds(x,y+200,250,22).build());
                 back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+225,250,22).build());
             }
         }
-        private static int nextKey(int current){return current==71?72:current==72?74:71;}
+        private void bindKey(int key) {
+            if ("hit".equals(captureTarget)) { AutoWebConfig.toggleKey=key; hitWebToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); AutoWebConfig.save(); }
+            else if ("plate".equals(captureTarget)) { MoleFightConfig.toggleKey=key; plateWebToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); MoleFightConfig.save(); }
+            else if ("trigger".equals(captureTarget)) { TriggerBotConfig.toggleKey=key; triggerBotToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); TriggerBotConfig.save(); }
+            KeyMapping.resetMapping(); captureTarget=null; init();
+        }
         private static Component hitEnabled(){return Component.literal("HIT WEB: "+(AutoWebConfig.enabled?"ON":"OFF")+"  [key "+AutoWebConfig.toggleKey+"]");}
         private static Component plateEnabled(){return Component.literal("PLATE HIT WEB: "+(MoleFightConfig.enabled?"ON":"OFF")+"  [key "+MoleFightConfig.toggleKey+"]");}
 
+        @Override public boolean keyPressed(KeyEvent event) {
+            if (captureTarget != null) {
+                int key=event.key();
+                if (key==InputConstants.KEY_ESCAPE) { captureTarget=null; init(); return true; }
+                if (key==InputConstants.KEY_BACKSPACE || key==InputConstants.KEY_DELETE) { bindKey(-1); return true; }
+                if (key>=0) { bindKey(key); return true; }
+            }
+            return super.keyPressed(event);
+        }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
             g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
