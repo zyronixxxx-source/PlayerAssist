@@ -1,7 +1,9 @@
 package dev.zyronix.autoweb;
 
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Set;
+import net.minecraft.world.entity.Entity;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -40,6 +42,7 @@ public final class ShieldBreakerEngine {
             if (confirmTicks <= 0) finish(mc, false, "No shield-disable confirmation");
             return;
         }
+        pruneReleasedActivations(mc);
         Player target = findShieldTarget(mc, self);
         if (target == null) { seenActivations.clear(); queuedTarget = null; return; }
         int id = target.getId();
@@ -52,7 +55,7 @@ public final class ShieldBreakerEngine {
         int slot = findAxe(self);
         if (slot < 0) { notify(mc, "Shield detected: no hotbar axe"); queuedTarget = null; return; }
         if (!ShieldBreakerConfig.autoAttack) { notify(mc, "Shield detected"); queuedTarget = null; return; }
-        if (self.distanceTo(target) > ShieldBreakerConfig.targetRange || self.getAttackStrengthScale(0.0F) < 0.9F) return;
+        if (self.distanceTo(target) > ShieldBreakerConfig.targetRange || self.getAttackStrengthScale(0.0F) < 1.0F) return;
         pendingTarget = target;
         queuedTarget = null;
         originalSlot = self.getInventory().getSelectedSlot();
@@ -68,6 +71,14 @@ public final class ShieldBreakerEngine {
         self.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         waitingForConfirmation = true;
         confirmTicks = 8;
+    }
+
+    private static void pruneReleasedActivations(Minecraft mc) {
+        Iterator<Integer> it = seenActivations.iterator();
+        while (it.hasNext()) {
+            Entity entity = mc.level.getEntity(it.next());
+            if (!(entity instanceof Player player) || !isShieldRaised(player)) it.remove();
+        }
     }
 
     private static Player findShieldTarget(Minecraft mc, LocalPlayer self) {
