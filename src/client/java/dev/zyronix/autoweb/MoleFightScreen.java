@@ -102,7 +102,7 @@ public final class MoleFightScreen extends Screen {
         case "web"->new String[]{"placement","delayTicks","range","visibleAim","rotationSpeed","smoothRotation","restorePreviousView","smartWebPlacement","headWebPriority","feetWebFallback","headWebDetection","wallAwarePlacement","waterDetection","invalidPlacementProtection","alternativePositionSearch","existingCobwebDetection","alreadyTrappedTargetProtection"};
         case "plate"->new String[]{"visibleAim","rotationSpeed","predictionMs","placementDelay","restoreSlot","smoothRotation","restorePreviousView","waterDetection","invalidPlacementProtection","alternativePositionSearch","existingCobwebDetection","alreadyTrappedTargetProtection"};
         case "trigger"->new String[]{"mode","criticalPriority","comboOptimization","autoJump","targetPlayersOnly","range","attackCooldownPercent","criticalCooldownPercent","pauseWhileEating","pauseWhileDrinking","pauseWhileUsingShield","pauseWhileChargingWeapons","pauseDuringItemUse"};
-        default->new String[]{"instantDetection","flickDetection","autoAxeSwitch","visibleSlotSwitching","autoAttack","targetRange","sensitivity","restorePreviousWeapon","breakConfirmation","notifications"};
+        default->new String[]{"instantDetection","flickDetection","autoAxeSwitch","visibleSlotSwitching","autoAttack","targetRange","sensitivity","delayMs","diagnostics","restorePreviousWeapon","breakConfirmation","notifications","lastDetectionMs","lastAxeSelectionMs","lastEligibilityMs","lastAttackExecutionMs","lastConfirmationMs","lastDelayReason"};
     };}
     private static String label(String k){return switch(k){
         case "placement"->"Cobweb placement";case "delayTicks","placementDelay"->"Placement delay";case "range","targetRange"->"Target range";
@@ -120,6 +120,10 @@ public final class MoleFightScreen extends Screen {
         case "instantDetection"->"Instant detection";case "flickDetection"->"Flick detection";case "autoAxeSwitch"->"Auto axe switch";
         case "visibleSlotSwitching"->"Visible slot switching";case "autoAttack"->"Auto attack";case "sensitivity"->"Detection sensitivity";
         case "restorePreviousWeapon"->"Restore previous weapon";case "breakConfirmation"->"Break confirmation";case "notifications"->"Notifications";
+        case "delayMs"->"Additional delay";case "diagnostics"->"Timing diagnostics";
+        case "lastDetectionMs"->"Detection time";case "lastAxeSelectionMs"->"Axe selection time";
+        case "lastEligibilityMs"->"Attack eligibility time";case "lastAttackExecutionMs"->"Attack execution time";
+        case "lastConfirmationMs"->"Confirmation time";case "lastDelayReason"->"Delay reason";
         default->k;};}
     private String value(String m,String k){return switch(k){
         case "placement"->AutoWebConfig.placement.name();case "delayTicks"->AutoWebConfig.delayTicks+" ticks";
@@ -148,7 +152,14 @@ public final class MoleFightScreen extends Screen {
         case "visibleSlotSwitching"->yes(ShieldBreakerConfig.visibleSlotSwitching);case "autoAttack"->yes(ShieldBreakerConfig.autoAttack);
         case "targetRange"->ShieldBreakerConfig.targetRange+" blocks";case "sensitivity"->ShieldBreakerConfig.sensitivity+"/10";
         case "restorePreviousWeapon"->yes(ShieldBreakerConfig.restorePreviousWeapon);case "breakConfirmation"->yes(ShieldBreakerConfig.breakConfirmation);
-        case "notifications"->yes(ShieldBreakerConfig.notifications);default->"";};}
+        case "notifications"->yes(ShieldBreakerConfig.notifications);
+        case "delayMs"->ShieldBreakerConfig.delayMs+" ms";case "diagnostics"->yes(ShieldBreakerConfig.diagnostics);
+        case "lastDetectionMs"->ShieldBreakerConfig.lastDetectionMs+" ms";
+        case "lastAxeSelectionMs"->ShieldBreakerConfig.lastAxeSelectionMs+" ms";
+        case "lastEligibilityMs"->ShieldBreakerConfig.lastEligibilityMs+" ms";
+        case "lastAttackExecutionMs"->ShieldBreakerConfig.lastAttackExecutionMs+" ms";
+        case "lastConfirmationMs"->ShieldBreakerConfig.lastConfirmationMs+" ms";
+        case "lastDelayReason"->ShieldBreakerConfig.lastDelayReason;default->"";};}
     private static String yes(boolean b){return b?"ON":"OFF";}
     private static boolean enabled(String m){return switch(m){case "web"->AutoWebConfig.enabled;case "plate"->MoleFightConfig.enabled;case "trigger"->TriggerBotConfig.enabled;default->ShieldBreakerConfig.enabled;};}
     private static String title(String m){return switch(m){case "web"->"AUTO WEB";case "plate"->"AUTO PLATE WEB";case "trigger"->"TRIGGERBOT";default->"SHIELD BREAKER";};}
@@ -193,12 +204,14 @@ public final class MoleFightScreen extends Screen {
         case "sensitivity"->ShieldBreakerConfig.sensitivity=ShieldBreakerConfig.sensitivity>=10?1:ShieldBreakerConfig.sensitivity+1;
         case "restorePreviousWeapon"->ShieldBreakerConfig.restorePreviousWeapon=!ShieldBreakerConfig.restorePreviousWeapon;
         case "breakConfirmation"->ShieldBreakerConfig.breakConfirmation=!ShieldBreakerConfig.breakConfirmation;case "notifications"->ShieldBreakerConfig.notifications=!ShieldBreakerConfig.notifications;
+        case "delayMs"->ShieldBreakerConfig.delayMs=ShieldBreakerConfig.delayMs==0?25:ShieldBreakerConfig.delayMs==25?50:ShieldBreakerConfig.delayMs==50?100:0;
+        case "diagnostics"->ShieldBreakerConfig.diagnostics=!ShieldBreakerConfig.diagnostics;
     }save();}
     private void reset(){switch(module){
         case "web"->{AutoWebConfig.enabled=true;AutoWebConfig.toggleKey=71;AutoWebConfig.placement=AutoWebConfig.Placement.FEET;AutoWebConfig.visibleAim=true;AutoWebConfig.rotationSpeed=18;AutoWebConfig.smoothRotation=true;AutoWebConfig.restorePreviousView=true;AutoWebConfig.delayTicks=0;AutoWebConfig.range=4;AutoWebConfig.smartWebPlacement=true;AutoWebConfig.headWebPriority=true;AutoWebConfig.feetWebFallback=true;AutoWebConfig.headWebDetection=true;AutoWebConfig.wallAwarePlacement=true;AutoWebConfig.waterDetection=true;AutoWebConfig.invalidPlacementProtection=true;AutoWebConfig.alternativePositionSearch=false;AutoWebConfig.existingCobwebDetection=true;AutoWebConfig.alreadyTrappedTargetProtection=true;}
         case "plate"->{MoleFightConfig.enabled=true;MoleFightConfig.toggleKey=72;MoleFightConfig.rotationSpeed=18;MoleFightConfig.predictionMs=100;MoleFightConfig.placementDelay=0;MoleFightConfig.restoreSlot=true;MoleFightConfig.visibleAim=true;MoleFightConfig.smoothRotation=true;MoleFightConfig.restorePreviousView=true;MoleFightConfig.waterDetection=true;MoleFightConfig.invalidPlacementProtection=true;MoleFightConfig.alternativePositionSearch=false;MoleFightConfig.existingCobwebDetection=true;MoleFightConfig.alreadyTrappedTargetProtection=true;}
         case "trigger"->{TriggerBotConfig.enabled=false;TriggerBotConfig.toggleKey=82;TriggerBotConfig.mode=TriggerBotConfig.Mode.HYBRID;TriggerBotConfig.criticalPriority=true;TriggerBotConfig.comboOptimization=true;TriggerBotConfig.autoJump=false;TriggerBotConfig.targetPlayersOnly=true;TriggerBotConfig.range=3.5f;TriggerBotConfig.attackCooldownPercent=100;TriggerBotConfig.criticalCooldownPercent=100;TriggerBotConfig.pauseWhileEating=true;TriggerBotConfig.pauseWhileDrinking=true;TriggerBotConfig.pauseWhileUsingShield=true;TriggerBotConfig.pauseWhileChargingWeapons=true;TriggerBotConfig.pauseDuringItemUse=true;}
-        default->{ShieldBreakerConfig.enabled=false;ShieldBreakerConfig.toggleKey=66;ShieldBreakerConfig.instantDetection=true;ShieldBreakerConfig.flickDetection=true;ShieldBreakerConfig.autoAxeSwitch=true;ShieldBreakerConfig.visibleSlotSwitching=true;ShieldBreakerConfig.autoAttack=true;ShieldBreakerConfig.targetRange=4.5f;ShieldBreakerConfig.sensitivity=5;ShieldBreakerConfig.restorePreviousWeapon=true;ShieldBreakerConfig.breakConfirmation=true;ShieldBreakerConfig.notifications=true;}
+        default->{ShieldBreakerConfig.enabled=false;ShieldBreakerConfig.toggleKey=66;ShieldBreakerConfig.instantDetection=true;ShieldBreakerConfig.flickDetection=true;ShieldBreakerConfig.autoAxeSwitch=true;ShieldBreakerConfig.visibleSlotSwitching=true;ShieldBreakerConfig.autoAttack=true;ShieldBreakerConfig.targetRange=4.5f;ShieldBreakerConfig.sensitivity=5;ShieldBreakerConfig.delayMs=0;ShieldBreakerConfig.diagnostics=false;ShieldBreakerConfig.restorePreviousWeapon=true;ShieldBreakerConfig.breakConfirmation=true;ShieldBreakerConfig.notifications=true;}
     }save();AutoWebClient.syncKeyMappings();scroll=0;}
 
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
