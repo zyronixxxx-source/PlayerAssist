@@ -63,6 +63,7 @@ public final class MoleFightEngine {
         if(MoleFightConfig.waterDetection && WebPlacementSafety.isWet(mc.level,webSpace)){reset();return;}
         if(MoleFightConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(mc.level,webSpace)){reset();return;}
         // Save the exact block and both click contexts once. Never recompute between phases.
+        BlockPos support=lockedPlatePos.below();
         Vec3 plateHit=Vec3.atCenterOf(support).add(0,0.5,0);
         savedPlateHit=new BlockHitResult(plateHit,Direction.UP,support,false);
         Vec3 webHit=new Vec3(lockedPlatePos.getX()+0.5,lockedPlatePos.getY()+1.0,lockedPlatePos.getZ()+0.5);
