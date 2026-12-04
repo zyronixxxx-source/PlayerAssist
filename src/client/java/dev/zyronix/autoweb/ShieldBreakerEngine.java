@@ -120,7 +120,7 @@ public final class ShieldBreakerEngine {
         waitingForConfirmation = false; pendingTarget = null; queuedTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0;
     }
     private static void notify(Minecraft mc, String message) {
-        if (ShieldBreakerConfig.notifications && mc.gui != null) mc.gui.getChat().addMessage(Component.literal("§5[MoleFight] §f" + message));
+        if (ShieldBreakerConfig.notifications && mc.gui != null) mc.gui.setOverlayMessage(Component.literal("§5[MoleFight] §f" + message), true);
     }
     private static void reset(LocalPlayer self) {
         if (self != null && waitingForConfirmation && ShieldBreakerConfig.restorePreviousWeapon && originalSlot >= 0 && originalSlot < 9)
