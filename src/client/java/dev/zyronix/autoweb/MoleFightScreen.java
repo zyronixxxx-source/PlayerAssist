@@ -59,6 +59,7 @@ public final class MoleFightScreen extends Screen {
             g.fill(xx,yy,xx+cw,yy+ch,CARD); g.fill(xx,yy,xx+cw,yy+2,on?PURPLE:LINE);
             g.text(font,names[i],xx+11,yy+13,WHITE,true);
             g.text(font,desc[i],xx+11,yy+32,MUTED,false);
+            g.text(font,"KEY  "+keyName(ids[i]),xx+11,yy+49,BLUE,false);
             g.text(font,on?"● ENABLED":"○ DISABLED",xx+11,yy+ch-17,on?0xFF78E0B5:MUTED,true);
             g.fill(xx+cw-67,yy+ch-24,xx+cw-9,yy+ch-6,on?0xFF35294F:0xFF292D38);
             center(g,on?"ON":"OFF",xx+cw-38,yy+ch-20,on?PURPLE:MUTED);
@@ -162,7 +163,7 @@ public final class MoleFightScreen extends Screen {
         case "lastDelayReason"->ShieldBreakerConfig.lastDelayReason;default->"";};}
     private static String yes(boolean b){return b?"ON":"OFF";}
     private static boolean enabled(String m){return switch(m){case "web"->AutoWebConfig.enabled;case "plate"->MoleFightConfig.enabled;case "trigger"->TriggerBotConfig.enabled;default->ShieldBreakerConfig.enabled;};}
-    private static String title(String m){return switch(m){case "web"->"AUTO WEB";case "plate"->"AUTO PLATE WEB";case "trigger"->"TRIGGERBOT";default->"SHIELD BREAKER";};}
+    private static String title(String m){return switch(m){case "web"->"AUTO HITWEB";case "plate"->"AUTO PLATE WEB";case "trigger"->"TRIGGERBOT";default->"SHIELD BREAKER";};}
     private static String desc(String m){return switch(m){case "web"->"Attack-triggered cobweb placement";case "plate"->"Pressure plate followed by cobweb";case "trigger"->"Hybrid critical and combo timing";default->"Detect shield use and switch to axe";};}
     private static String keyName(String m){int k=switch(m){case "web"->AutoWebConfig.toggleKey;case "plate"->MoleFightConfig.toggleKey;case "trigger"->TriggerBotConfig.toggleKey;default->ShieldBreakerConfig.toggleKey;};return k<0?"UNBOUND":InputConstants.Type.KEYSYM.getOrCreate(k).getDisplayName().getString();}
     private void toggle(){switch(module){case "web"->{AutoWebConfig.enabled=!AutoWebConfig.enabled;AutoWebConfig.save();}case "plate"->{MoleFightConfig.enabled=!MoleFightConfig.enabled;MoleFightConfig.save();}case "trigger"->{TriggerBotConfig.enabled=!TriggerBotConfig.enabled;TriggerBotConfig.save();}default->{ShieldBreakerConfig.enabled=!ShieldBreakerConfig.enabled;ShieldBreakerConfig.save();}}}
@@ -224,7 +225,13 @@ public final class MoleFightScreen extends Screen {
         if(page.equals("dashboard")){
             String[] ids={"trigger","shield","plate","web"};int gap=9,cw=(w()-gap)/2,ch=Math.max(72,Math.min(100,(bottom()-top()-100)/2)),y0=top()+52;
             for(int i=0;i<4;i++){int xx=x()+(i%2)*(cw+gap),yy=y0+(i/2)*(ch+10);
-                if(mx>=xx&&mx<=xx+cw&&my>=yy&&my<=yy+ch){module=ids[i];if(b==1||(mx>xx+cw-75&&my<yy+29)){page="config";scroll=0;}else toggle();return true;}}
+                if(mx>=xx&&mx<=xx+cw&&my>=yy&&my<=yy+ch){
+                    module=ids[i];
+                    if(b==1&&my>=yy+43&&my<=yy+64){capture=module;return true;}
+                    if(b==1||(mx>xx+cw-75&&my<yy+29)){page="config";scroll=0;}
+                    else toggle();
+                    return true;
+                }}
         }else if(page.equals("config")){
             if(mx>=x()+w()-80&&my>=top()+5&&my<=top()+34){toggle();return true;}
             if(mx>=x()+78&&mx<=x()+174&&my>=top()+40&&my<=top()+74){capture=module;return true;}
