@@ -222,8 +222,27 @@ public final class MoleFightScreen extends Screen {
         return super.mouseClicked(e,dbl);
     }
     @Override public boolean mouseScrolled(double mx,double my,double h,double v){if(page.equals("config"))scroll=Math.max(0,Math.min(Math.max(0,opts(module).length-1),scroll+(v<0?2:-2)));return true;}
+    private static boolean keyInUse(int key,String owner) {
+        if(key==InputConstants.KEY_F4)return true;
+        if(!owner.equals("web")&&AutoWebConfig.toggleKey==key)return true;
+        if(!owner.equals("plate")&&MoleFightConfig.toggleKey==key)return true;
+        if(!owner.equals("trigger")&&TriggerBotConfig.toggleKey==key)return true;
+        return !owner.equals("shield")&&ShieldBreakerConfig.toggleKey==key;
+    }
     @Override public boolean keyPressed(KeyEvent e){
-        if(capture!=null){if(e.key()==InputConstants.KEY_ESCAPE){capture=null;return true;}if(e.key()>=0){int k=e.key();switch(capture){case "web"->{AutoWebConfig.toggleKey=k;AutoWebConfig.save();}case "plate"->{MoleFightConfig.toggleKey=k;MoleFightConfig.save();}case "trigger"->{TriggerBotConfig.toggleKey=k;TriggerBotConfig.save();}default->{ShieldBreakerConfig.toggleKey=k;ShieldBreakerConfig.save();}}AutoWebClient.syncKeyMappings();capture=null;return true;}}
+        if(capture!=null){
+            if(e.key()==InputConstants.KEY_ESCAPE){capture=null;return true;}
+            int k=e.key();
+            if(k==InputConstants.KEY_BACKSPACE||k==InputConstants.KEY_DELETE)k=-1;
+            else if(k<0||keyInUse(k,capture))return true;
+            switch(capture){
+                case "web"->{AutoWebConfig.toggleKey=k;AutoWebConfig.save();}
+                case "plate"->{MoleFightConfig.toggleKey=k;MoleFightConfig.save();}
+                case "trigger"->{TriggerBotConfig.toggleKey=k;TriggerBotConfig.save();}
+                default->{ShieldBreakerConfig.toggleKey=k;ShieldBreakerConfig.save();}
+            }
+            AutoWebClient.syncKeyMappings();capture=null;return true;
+        }
         if(e.key()==InputConstants.KEY_ESCAPE){if(page.equals("dashboard"))onClose();else{page="dashboard";module="";}return true;}return super.keyPressed(e);
     }
     private static void center(GuiGraphicsExtractor g,String s,int x,int y,int c){g.text(Minecraft.getInstance().font,s,x-Minecraft.getInstance().font.width(s)/2,y,c,true);}
