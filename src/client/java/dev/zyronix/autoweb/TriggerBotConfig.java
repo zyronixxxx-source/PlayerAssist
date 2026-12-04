@@ -17,6 +17,11 @@ public final class TriggerBotConfig {
     public static float range = 3.5f;
     public static int attackCooldownPercent = 100;
     public static int criticalCooldownPercent = 100;
+    public static boolean pauseWhileEating = true;
+    public static boolean pauseWhileDrinking = true;
+    public static boolean pauseWhileUsingShield = true;
+    public static boolean pauseWhileChargingWeapons = true;
+    public static boolean pauseDuringItemUse = true;
     private static Path path;
     private TriggerBotConfig() {}
     public static void load() {
@@ -35,6 +40,11 @@ public final class TriggerBotConfig {
             range = Math.max(2.0f, Math.min(6.0f, parseFloat(p, "range", 3.5f)));
             attackCooldownPercent = Math.max(1, Math.min(100, parse(p, "attackCooldownPercent", 100)));
             criticalCooldownPercent = Math.max(1, Math.min(100, parse(p, "criticalCooldownPercent", 100)));
+            pauseWhileEating = Boolean.parseBoolean(p.getProperty("pauseWhileEating", "true"));
+            pauseWhileDrinking = Boolean.parseBoolean(p.getProperty("pauseWhileDrinking", "true"));
+            pauseWhileUsingShield = Boolean.parseBoolean(p.getProperty("pauseWhileUsingShield", "true"));
+            pauseWhileChargingWeapons = Boolean.parseBoolean(p.getProperty("pauseWhileChargingWeapons", "true"));
+            pauseDuringItemUse = Boolean.parseBoolean(p.getProperty("pauseDuringItemUse", "true"));
         } catch (Exception e) { System.err.println("[MoleFight] TriggerBot config load failed: " + e.getMessage()); }
     }
     private static int parse(Properties p, String k, int d) { try { return Integer.parseInt(p.getProperty(k, Integer.toString(d))); } catch (Exception e) { return d; } }
@@ -49,6 +59,11 @@ public final class TriggerBotConfig {
         p.setProperty("targetPlayersOnly", Boolean.toString(targetPlayersOnly)); p.setProperty("range", Float.toString(range));
         p.setProperty("attackCooldownPercent", Integer.toString(attackCooldownPercent));
         p.setProperty("criticalCooldownPercent", Integer.toString(criticalCooldownPercent));
+        p.setProperty("pauseWhileEating", Boolean.toString(pauseWhileEating));
+        p.setProperty("pauseWhileDrinking", Boolean.toString(pauseWhileDrinking));
+        p.setProperty("pauseWhileUsingShield", Boolean.toString(pauseWhileUsingShield));
+        p.setProperty("pauseWhileChargingWeapons", Boolean.toString(pauseWhileChargingWeapons));
+        p.setProperty("pauseDuringItemUse", Boolean.toString(pauseDuringItemUse));
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "MOLEFIGHT Hybrid TriggerBot"); } }
         catch (IOException e) { System.err.println("[MoleFight] TriggerBot config save failed: " + e.getMessage()); }
     }
