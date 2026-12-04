@@ -16,7 +16,7 @@ import net.minecraft.world.phys.EntityHitResult;
  * replicated to this client; it never fabricates packets or bypasses cooldowns.
  */
 public final class ShieldBreakerEngine {
-    private static Player pendingTarget;
+    private static Player pendingTarget, queuedTarget;
     private static int originalSlot = -1, axeSlot = -1, confirmTicks = 0;
     private static boolean waitingForConfirmation;
     private static final Set<Integer> seenActivations = new HashSet<>();
@@ -34,26 +34,27 @@ public final class ShieldBreakerEngine {
             confirmTicks--;
             if (pendingTarget == null || !pendingTarget.isAlive()) { finish(mc, false, "Target lost"); return; }
             if (ShieldBreakerConfig.breakConfirmation && !isShieldRaised(pendingTarget)) {
-                finish(mc, true, "Shield disabled (observed)");
+                finish(mc, true, "Shield use ended (observed)");
                 return;
             }
             if (confirmTicks <= 0) finish(mc, false, "No shield-disable confirmation");
             return;
         }
         Player target = findShieldTarget(mc, self);
-        if (target == null) { seenActivations.clear(); return; }
+        if (target == null) { seenActivations.clear(); queuedTarget = null; return; }
         int id = target.getId();
-        if (seenActivations.contains(id)) return;
-        // Mark before acting so a held shield cannot trigger repeated axe swings.
-        seenActivations.add(id);
-        int slot = findAxe(self);
-        if (slot < 0) { notify(mc, "Shield detected: no hotbar axe"); return; }
-        if (!ShieldBreakerConfig.autoAttack) { notify(mc, "Shield detected"); return; }
-        if (self.distanceTo(target) > ShieldBreakerConfig.targetRange || self.getAttackStrengthScale(0.0F) < 0.9F) {
-            // Keep this activation latched; don't spam attempts while cooldown recovers.
-            return;
+        if (!seenActivations.contains(id)) {
+            seenActivations.add(id);
+            queuedTarget = target;
         }
+        // Keep this activation queued until vanilla cooldown permits one attack.
+        if (queuedTarget != target) return;
+        int slot = findAxe(self);
+        if (slot < 0) { notify(mc, "Shield detected: no hotbar axe"); queuedTarget = null; return; }
+        if (!ShieldBreakerConfig.autoAttack) { notify(mc, "Shield detected"); queuedTarget = null; return; }
+        if (self.distanceTo(target) > ShieldBreakerConfig.targetRange || self.getAttackStrengthScale(0.0F) < 0.9F) return;
         pendingTarget = target;
+        queuedTarget = null;
         originalSlot = self.getInventory().getSelectedSlot();
         axeSlot = slot;
         if (ShieldBreakerConfig.autoAxeSwitch && ShieldBreakerConfig.visibleSlotSwitching) self.getInventory().setSelectedSlot(axeSlot);
@@ -73,6 +74,7 @@ public final class ShieldBreakerEngine {
         if (!ShieldBreakerConfig.instantDetection && !ShieldBreakerConfig.flickDetection) return null;
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player p
                 && p != self && p.isAlive() && isShieldRaised(p) && self.distanceTo(p) <= ShieldBreakerConfig.targetRange) return p;
+        if (ShieldBreakerConfig.sensitivity <= 3) return null;
         Player nearest = null;
         double best = ShieldBreakerConfig.targetRange * ShieldBreakerConfig.targetRange;
         for (Player p : mc.level.players()) {
@@ -103,7 +105,7 @@ public final class ShieldBreakerEngine {
             mc.player.getInventory().setSelectedSlot(originalSlot);
         if (confirmed) notify(mc, "§a" + message);
         else if (ShieldBreakerConfig.notifications) notify(mc, "§e" + message);
-        waitingForConfirmation = false; pendingTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0;
+        waitingForConfirmation = false; pendingTarget = null; queuedTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0;
     }
     private static void notify(Minecraft mc, String message) {
         if (ShieldBreakerConfig.notifications && mc.player != null) mc.player.displayClientMessage(Component.literal("§5[MoleFight] §f" + message), true);
