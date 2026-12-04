@@ -11,7 +11,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 public final class AutoWebClient implements ClientModInitializer {
@@ -77,7 +76,6 @@ public final class AutoWebClient implements ClientModInitializer {
                 addRenderableWidget(Button.builder(Component.literal("Attack Cooldown: "+TriggerBotConfig.attackCooldownPercent+"%"),b->{TriggerBotConfig.attackCooldownPercent=TriggerBotConfig.attackCooldownPercent>=100?50:TriggerBotConfig.attackCooldownPercent+10;TriggerBotConfig.save();b.setMessage(Component.literal("Attack Cooldown: "+TriggerBotConfig.attackCooldownPercent+"%"));}).bounds(x,y+150,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("Critical Cooldown: "+TriggerBotConfig.criticalCooldownPercent+"%"),b->{TriggerBotConfig.criticalCooldownPercent=TriggerBotConfig.criticalCooldownPercent>=100?50:TriggerBotConfig.criticalCooldownPercent+10;TriggerBotConfig.save();b.setMessage(Component.literal("Critical Cooldown: "+TriggerBotConfig.criticalCooldownPercent+"%"));}).bounds(x,y+175,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+TriggerBotConfig.toggleKey+" [bind]"),b->{captureTarget="trigger";b.setMessage(Component.literal("PRESS ANY KEY"));}).bounds(x,y+200,250,22).build());
-                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+TriggerBotConfig.toggleKey+" [bind]"),b->{captureTarget="trigger";b.setMessage(Component.literal("PRESS ANY KEY"));}).bounds(x,y+200,250,22).build());
                 back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+225,250,22).build());
             } else {
                 enabled=addRenderableWidget(Button.builder(plateEnabled(),b->{MoleFightConfig.enabled=!MoleFightConfig.enabled;MoleFightConfig.save();enabled.setMessage(plateEnabled());}).bounds(x,y,250,22).build());
@@ -112,7 +110,7 @@ public final class AutoWebClient implements ClientModInitializer {
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
-            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
+            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:page.equals("trigger")?260:150),0xFF101014);
             g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?162:197),0xFF8B5CF6);
             super.extractRenderState(g,mx,my,pt);
             String heading=page.equals("home")?"MOLEFIGHT CLIENT":page.equals("hit")?"HIT WEB CONFIG":page.equals("plate")?"PRESSURE PLATE HIT WEB":"HYBRID TRIGGERBOT";
@@ -128,7 +126,6 @@ public final class AutoWebClient implements ClientModInitializer {
                     if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;} if(my>=height/2+36&&my<=height/2+70){page="trigger";init();return true;}
                 }
             }
-            if(event.button()==1 && !page.equals("home")) { double x=width/2-125, y=height/2-48; if(mx>=x&&mx<=x+250&&my>=y+200&&my<=y+222) { captureTarget=page.equals("hit")?"hit":page.equals("plate")?"plate":"trigger"; return true; } }
             if(event.button()==1 && !page.equals("home")) { double x=width/2-125, y=height/2-48; if(mx>=x&&mx<=x+250&&my>=y+200&&my<=y+222) { captureTarget=page.equals("hit")?"hit":page.equals("plate")?"plate":"trigger"; return true; } }
             return super.mouseClicked(event,doubleClick);
         }
