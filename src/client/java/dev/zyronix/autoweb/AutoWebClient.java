@@ -94,12 +94,12 @@ public final class AutoWebClient implements ClientModInitializer {
 
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
-            g.fill(width/2-145,height/2-(page.equals("home")?95:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
-            g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?92:197),0xFF8B5CF6);
+            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:150),0xFF101014);
+            g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?162:197),0xFF8B5CF6);
             super.extractRenderState(g,mx,my,pt);
             String heading=page.equals("home")?"HIT WEB CLIENT":page.equals("hit")?"HIT WEB CONFIG":"PRESSURE PLATE HIT WEB";
-            g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?81:186),0xFFFFFFFF,true);
-            if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+84,0xFFAAAAAA,false);
+            g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?-151:186),0xFFFFFFFF,true);
+            if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+151,0xFFAAAAAA,false);
         }
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             double mx=event.x(), my=event.y();
@@ -107,7 +107,7 @@ public final class AutoWebClient implements ClientModInitializer {
                 int x=width/2-125;
                 if(mx>=x&&mx<=x+250) {
                     if(my>=height/2-48&&my<=height/2-18){page="hit";init();return true;}
-                    if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;}
+                    if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;} if(my>=height/2+36&&my<=height/2+70){page="trigger";init();return true;}
                 }
             }
             return super.mouseClicked(event,doubleClick);
