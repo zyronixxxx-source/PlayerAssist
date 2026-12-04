@@ -44,7 +44,7 @@ public final class AutoWebClient implements ClientModInitializer {
         triggerBotToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.triggerbot", InputConstants.Type.KEYSYM, TriggerBotConfig.toggleKey, KeyMapping.Category.MISC));
         shieldBreakerToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.shieldbreaker", InputConstants.Type.KEYSYM, ShieldBreakerConfig.toggleKey, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (menuKey.consumeClick()) client.gui.setScreen(client.gui.screen() instanceof HitWebScreen ? null : new MoleFightScreen());
+            while (menuKey.consumeClick()) client.gui.setScreen(client.gui.screen() instanceof MoleFightScreen ? null : new MoleFightScreen());
             while (hitWebToggle.consumeClick()) { AutoWebConfig.enabled = !AutoWebConfig.enabled; AutoWebConfig.save(); }
             while (plateWebToggle.consumeClick()) { MoleFightConfig.enabled = !MoleFightConfig.enabled; MoleFightConfig.save(); }
             while (triggerBotToggle.consumeClick()) { TriggerBotConfig.enabled = !TriggerBotConfig.enabled; TriggerBotConfig.save(); }
