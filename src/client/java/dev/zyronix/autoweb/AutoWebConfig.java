@@ -32,7 +32,7 @@ public final class AutoWebConfig {
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
-            toggleKey = Math.max(1, Math.min(348, Integer.parseInt(p.getProperty("toggleKey", "71"))));
+            toggleKey = Math.max(-1, Math.min(348, Integer.parseInt(p.getProperty("toggleKey", "71"))));
             placement = enumValue(Placement.class, p.getProperty("placement"), Placement.FEET);
             rotation = Rotation.VISIBLE;
             visibleAim = Boolean.parseBoolean(p.getProperty("visibleAim", "true"));
