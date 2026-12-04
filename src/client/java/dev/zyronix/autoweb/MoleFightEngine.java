@@ -58,6 +58,7 @@ public final class MoleFightEngine {
             }
         }
         if(lockedPlatePos==null || !validPlatePosition(mc,lockedPlatePos)){reset();return;}
+        if(!(mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock)){reset();return;}
         BlockPos webSpace=lockedPlatePos.above();
         if(MoleFightConfig.invalidPlacementProtection && !WebPlacementSafety.isReplaceableAndDry(mc.level,webSpace)){reset();return;}
         if(MoleFightConfig.waterDetection && WebPlacementSafety.isWet(mc.level,webSpace)){reset();return;}
