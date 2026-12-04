@@ -18,24 +18,29 @@ public final class AutoWebClient implements ClientModInitializer {
     private static KeyMapping hitWebToggle;
     private static KeyMapping plateWebToggle;
     private static KeyMapping triggerBotToggle;
+    private static KeyMapping shieldBreakerToggle;
 
     @Override
     public void onInitializeClient() {
         AutoWebConfig.load();
         MoleFightConfig.load();
         TriggerBotConfig.load();
+        ShieldBreakerConfig.load();
         AutoWebEngine.register();
         MoleFightEngine.register();
         TriggerBotEngine.register();
+        ShieldBreakerEngine.register();
         menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_F4, KeyMapping.Category.MISC));
         hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.toggle", InputConstants.Type.KEYSYM, AutoWebConfig.toggleKey, KeyMapping.Category.MISC));
         plateWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.toggle", InputConstants.Type.KEYSYM, MoleFightConfig.toggleKey, KeyMapping.Category.MISC));
         triggerBotToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.triggerbot", InputConstants.Type.KEYSYM, TriggerBotConfig.toggleKey, KeyMapping.Category.MISC));
+        shieldBreakerToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.shieldbreaker", InputConstants.Type.KEYSYM, ShieldBreakerConfig.toggleKey, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.consumeClick()) client.gui.setScreen(client.gui.screen() instanceof HitWebScreen ? null : new HitWebScreen());
             while (hitWebToggle.consumeClick()) { AutoWebConfig.enabled = !AutoWebConfig.enabled; AutoWebConfig.save(); }
             while (plateWebToggle.consumeClick()) { MoleFightConfig.enabled = !MoleFightConfig.enabled; MoleFightConfig.save(); }
             while (triggerBotToggle.consumeClick()) { TriggerBotConfig.enabled = !TriggerBotConfig.enabled; TriggerBotConfig.save(); }
+            while (shieldBreakerToggle.consumeClick()) { ShieldBreakerConfig.enabled = !ShieldBreakerConfig.enabled; ShieldBreakerConfig.save(); }
         });
         System.out.println("[HitWeb] Loaded. F4 opens the module menu.");
     }
@@ -54,7 +59,8 @@ public final class AutoWebClient implements ClientModInitializer {
                 first=addRenderableWidget(Button.builder(Component.literal("✦  HIT WEB  ›"), b->{page="hit";init();}).bounds(x,y,250,34).build());
                 second=addRenderableWidget(Button.builder(Component.literal("✦  PRESSURE PLATE HIT WEB  ›"), b->{page="plate";init();}).bounds(x,y+44,250,34).build());
                 addRenderableWidget(Button.builder(Component.literal("✦  MOLEFIGHT TRIGGERBOT  ›"), b->{page="trigger";init();}).bounds(x,y+88,250,34).build());
-                addRenderableWidget(Button.builder(Component.literal("CLOSE"), b->onClose()).bounds(x,y+132,250,22).build());
+                addRenderableWidget(Button.builder(Component.literal("✦  INSTANT SHIELD BREAKER  ›"), b->{page="shield";init();}).bounds(x,y+132,250,34).build());
+                addRenderableWidget(Button.builder(Component.literal("CLOSE"), b->onClose()).bounds(x,y+176,250,22).build());
             } else if (page.equals("hit")) {
                 enabled=addRenderableWidget(Button.builder(hitEnabled(),b->{AutoWebConfig.enabled=!AutoWebConfig.enabled;AutoWebConfig.save();enabled.setMessage(hitEnabled());}).bounds(x,y,250,22).build());
                 setting1=addRenderableWidget(Button.builder(Component.literal("Placement: "+AutoWebConfig.placement),b->{AutoWebConfig.placement=AutoWebConfig.placement==AutoWebConfig.Placement.FEET?AutoWebConfig.Placement.HEAD:AutoWebConfig.Placement.FEET;AutoWebConfig.save();setting1.setMessage(Component.literal("Placement: "+AutoWebConfig.placement));}).bounds(x,y+25,250,22).build());
@@ -77,6 +83,21 @@ public final class AutoWebClient implements ClientModInitializer {
                 addRenderableWidget(Button.builder(Component.literal("Critical Cooldown: "+TriggerBotConfig.criticalCooldownPercent+"%"),b->{TriggerBotConfig.criticalCooldownPercent=TriggerBotConfig.criticalCooldownPercent>=100?50:TriggerBotConfig.criticalCooldownPercent+10;TriggerBotConfig.save();b.setMessage(Component.literal("Critical Cooldown: "+TriggerBotConfig.criticalCooldownPercent+"%"));}).bounds(x,y+175,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+TriggerBotConfig.toggleKey+" [bind]"),b->{captureTarget="trigger";b.setMessage(Component.literal("PRESS ANY KEY"));}).bounds(x,y+200,250,22).build());
                 back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,y+225,250,22).build());
+            } else if (page.equals("shield")) {
+                int sy=height/2-145;
+                enabled=addRenderableWidget(Button.builder(Component.literal("SHIELD BREAKER: "+(ShieldBreakerConfig.enabled?"ON":"OFF")),b->{ShieldBreakerConfig.enabled=!ShieldBreakerConfig.enabled;ShieldBreakerConfig.save();b.setMessage(Component.literal("SHIELD BREAKER: "+(ShieldBreakerConfig.enabled?"ON":"OFF")));}).bounds(x,sy,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Instant Detection: "+ShieldBreakerConfig.instantDetection),b->{ShieldBreakerConfig.instantDetection=!ShieldBreakerConfig.instantDetection;ShieldBreakerConfig.save();b.setMessage(Component.literal("Instant Detection: "+ShieldBreakerConfig.instantDetection));}).bounds(x,sy+23,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Flick Detection: "+ShieldBreakerConfig.flickDetection),b->{ShieldBreakerConfig.flickDetection=!ShieldBreakerConfig.flickDetection;ShieldBreakerConfig.save();b.setMessage(Component.literal("Flick Detection: "+ShieldBreakerConfig.flickDetection));}).bounds(x,sy+46,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Auto Axe Switch: "+ShieldBreakerConfig.autoAxeSwitch),b->{ShieldBreakerConfig.autoAxeSwitch=!ShieldBreakerConfig.autoAxeSwitch;ShieldBreakerConfig.save();b.setMessage(Component.literal("Auto Axe Switch: "+ShieldBreakerConfig.autoAxeSwitch));}).bounds(x,sy+69,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Visible Slot Switching: "+ShieldBreakerConfig.visibleSlotSwitching),b->{ShieldBreakerConfig.visibleSlotSwitching=!ShieldBreakerConfig.visibleSlotSwitching;ShieldBreakerConfig.save();b.setMessage(Component.literal("Visible Slot Switching: "+ShieldBreakerConfig.visibleSlotSwitching));}).bounds(x,sy+92,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Auto Attack: "+ShieldBreakerConfig.autoAttack),b->{ShieldBreakerConfig.autoAttack=!ShieldBreakerConfig.autoAttack;ShieldBreakerConfig.save();b.setMessage(Component.literal("Auto Attack: "+ShieldBreakerConfig.autoAttack));}).bounds(x,sy+115,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Target Range: "+ShieldBreakerConfig.targetRange+" blocks"),b->{ShieldBreakerConfig.targetRange=ShieldBreakerConfig.targetRange>=6?2:Math.min(6,ShieldBreakerConfig.targetRange+0.5f);ShieldBreakerConfig.save();b.setMessage(Component.literal("Target Range: "+ShieldBreakerConfig.targetRange+" blocks"));}).bounds(x,sy+138,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Detection Sensitivity: "+ShieldBreakerConfig.sensitivity),b->{ShieldBreakerConfig.sensitivity=ShieldBreakerConfig.sensitivity>=10?1:ShieldBreakerConfig.sensitivity+1;ShieldBreakerConfig.save();b.setMessage(Component.literal("Detection Sensitivity: "+ShieldBreakerConfig.sensitivity));}).bounds(x,sy+161,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Restore Previous Weapon: "+ShieldBreakerConfig.restorePreviousWeapon),b->{ShieldBreakerConfig.restorePreviousWeapon=!ShieldBreakerConfig.restorePreviousWeapon;ShieldBreakerConfig.save();b.setMessage(Component.literal("Restore Previous Weapon: "+ShieldBreakerConfig.restorePreviousWeapon));}).bounds(x,sy+184,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Break Confirmation: "+ShieldBreakerConfig.breakConfirmation),b->{ShieldBreakerConfig.breakConfirmation=!ShieldBreakerConfig.breakConfirmation;ShieldBreakerConfig.save();b.setMessage(Component.literal("Break Confirmation: "+ShieldBreakerConfig.breakConfirmation));}).bounds(x,sy+207,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("Notifications: "+ShieldBreakerConfig.notifications),b->{ShieldBreakerConfig.notifications=!ShieldBreakerConfig.notifications;ShieldBreakerConfig.save();b.setMessage(Component.literal("Notifications: "+ShieldBreakerConfig.notifications));}).bounds(x,sy+230,250,21).build());
+                addRenderableWidget(Button.builder(Component.literal("TOGGLE KEY: "+ShieldBreakerConfig.toggleKey+" [bind]"),b->{captureTarget="shield";b.setMessage(Component.literal("PRESS ANY KEY"));}).bounds(x,sy+253,250,21).build());
+                back=addRenderableWidget(Button.builder(Component.literal("BACK"),b->{page="home";init();}).bounds(x,sy+276,250,21).build());
             } else {
                 enabled=addRenderableWidget(Button.builder(plateEnabled(),b->{MoleFightConfig.enabled=!MoleFightConfig.enabled;MoleFightConfig.save();enabled.setMessage(plateEnabled());}).bounds(x,y,250,22).build());
                 addRenderableWidget(Button.builder(Component.literal("Visible Aim: "+MoleFightConfig.visibleAim),b->{MoleFightConfig.visibleAim=!MoleFightConfig.visibleAim;MoleFightConfig.save();b.setMessage(Component.literal("Visible Aim: "+MoleFightConfig.visibleAim));}).bounds(x,y+25,250,22).build());
@@ -94,6 +115,7 @@ public final class AutoWebClient implements ClientModInitializer {
             if ("hit".equals(captureTarget)) { AutoWebConfig.toggleKey=key; hitWebToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); AutoWebConfig.save(); }
             else if ("plate".equals(captureTarget)) { MoleFightConfig.toggleKey=key; plateWebToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); MoleFightConfig.save(); }
             else if ("trigger".equals(captureTarget)) { TriggerBotConfig.toggleKey=key; triggerBotToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); TriggerBotConfig.save(); }
+            else if ("shield".equals(captureTarget)) { ShieldBreakerConfig.toggleKey=key; shieldBreakerToggle.setKey(InputConstants.Type.KEYSYM.getOrCreate(key)); ShieldBreakerConfig.save(); }
             KeyMapping.resetMapping(); captureTarget=null; init();
         }
         private static Component hitEnabled(){return Component.literal("HIT WEB: "+(AutoWebConfig.enabled?"ON":"OFF")+"  [key "+AutoWebConfig.toggleKey+"]");}
@@ -110,12 +132,12 @@ public final class AutoWebClient implements ClientModInitializer {
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
-            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?95:page.equals("plate")?165:page.equals("trigger")?260:150),0xFF101014);
+            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?140:page.equals("plate")?165:page.equals("trigger")?260:page.equals("shield")?330:150),0xFF101014);
             g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?162:197),0xFF8B5CF6);
             super.extractRenderState(g,mx,my,pt);
             String heading=page.equals("home")?"MOLEFIGHT CLIENT":page.equals("hit")?"HIT WEB CONFIG":page.equals("plate")?"PRESSURE PLATE HIT WEB":"HYBRID TRIGGERBOT";
             g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?-151:186),0xFFFFFFFF,true);
-            if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+151,0xFFAAAAAA,false);
+            if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+195,0xFFAAAAAA,false);
         }
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             double mx=event.x(), my=event.y();
@@ -123,10 +145,10 @@ public final class AutoWebClient implements ClientModInitializer {
                 int x=width/2-125;
                 if(mx>=x&&mx<=x+250) {
                     if(my>=height/2-48&&my<=height/2-18){page="hit";init();return true;}
-                    if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;} if(my>=height/2+36&&my<=height/2+70){page="trigger";init();return true;}
+                    if(my>=height/2-8&&my<=height/2+22){page="plate";init();return true;} if(my>=height/2+36&&my<=height/2+70){page="trigger";init();return true;} if(my>=height/2+84&&my<=height/2+118){page="shield";init();return true;}
                 }
             }
-            if(event.button()==1 && !page.equals("home")) { double x=width/2-125, y=height/2-48; if(mx>=x&&mx<=x+250&&my>=y+200&&my<=y+222) { captureTarget=page.equals("hit")?"hit":page.equals("plate")?"plate":"trigger"; return true; } }
+            if(event.button()==1 && !page.equals("home")) { double x=width/2-125, y=page.equals("shield")?height/2-145:height/2-48; double keyY=page.equals("shield")?y+253:y+200; if(mx>=x&&mx<=x+250&&my>=keyY&&my<=keyY+23) { captureTarget=page.equals("hit")?"hit":page.equals("plate")?"plate":page.equals("shield")?"shield":"trigger"; return true; } }
             return super.mouseClicked(event,doubleClick);
         }
         @Override public void onClose(){minecraft.gui.setScreen(null);}
