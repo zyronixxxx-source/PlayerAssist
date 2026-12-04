@@ -132,10 +132,10 @@ public final class AutoWebClient implements ClientModInitializer {
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float pt) {
             g.fill(0,0,width,height,0xE9000000);
-            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?140:page.equals("plate")?165:page.equals("trigger")?260:page.equals("shield")?330:150),0xFF101014);
+            g.fill(width/2-145,height/2-(page.equals("home")?165:200),width/2+145,height/2+(page.equals("home")?160:page.equals("plate")?165:page.equals("trigger")?260:page.equals("shield")?330:150),0xFF101014);
             g.fill(width/2-145,height/2-(page.equals("home")?95:page.equals("plate")?165:150),width/2+145,height/2-(page.equals("home")?162:197),0xFF8B5CF6);
             super.extractRenderState(g,mx,my,pt);
-            String heading=page.equals("home")?"MOLEFIGHT CLIENT":page.equals("hit")?"HIT WEB CONFIG":page.equals("plate")?"PRESSURE PLATE HIT WEB":"HYBRID TRIGGERBOT";
+            String heading=page.equals("home")?"MOLEFIGHT CLIENT":page.equals("hit")?"HIT WEB CONFIG":page.equals("plate")?"PRESSURE PLATE HIT WEB":page.equals("shield")?"INSTANT SHIELD BREAKER":"HYBRID TRIGGERBOT";
             g.text(font,heading,width/2-font.width(heading)/2,height/2-(page.equals("home")?-151:186),0xFFFFFFFF,true);
             if(page.equals("home")) g.text(font,"Choose a module • Right-click to configure",width/2-112,height/2+195,0xFFAAAAAA,false);
         }
