@@ -18,6 +18,11 @@ public final class MoleFightConfig {
     public static boolean visibleAim = true;
     public static boolean smoothRotation = true;
     public static boolean restorePreviousView = true;
+    public static boolean waterDetection = true;
+    public static boolean invalidPlacementProtection = true;
+    public static boolean alternativePositionSearch = false;
+    public static boolean existingCobwebDetection = true;
+    public static boolean alreadyTrappedTargetProtection = true;
     private static Path path;
     private MoleFightConfig() {}
 
@@ -36,6 +41,11 @@ public final class MoleFightConfig {
             visibleAim = Boolean.parseBoolean(p.getProperty("visibleAim", "true"));
             smoothRotation = Boolean.parseBoolean(p.getProperty("smoothRotation", "true"));
             restorePreviousView = Boolean.parseBoolean(p.getProperty("restorePreviousView", "true"));
+            waterDetection = Boolean.parseBoolean(p.getProperty("waterDetection", "true"));
+            invalidPlacementProtection = Boolean.parseBoolean(p.getProperty("invalidPlacementProtection", "true"));
+            alternativePositionSearch = Boolean.parseBoolean(p.getProperty("alternativePositionSearch", "false"));
+            existingCobwebDetection = Boolean.parseBoolean(p.getProperty("existingCobwebDetection", "true"));
+            alreadyTrappedTargetProtection = Boolean.parseBoolean(p.getProperty("alreadyTrappedTargetProtection", "true"));
         } catch (Exception e) { System.err.println("[HitWeb] Config load failed: " + e.getMessage()); }
     }
     private static int parse(Properties p, String k, String d) {
@@ -54,6 +64,11 @@ public final class MoleFightConfig {
         p.setProperty("visibleAim", Boolean.toString(visibleAim));
         p.setProperty("smoothRotation", Boolean.toString(smoothRotation));
         p.setProperty("restorePreviousView", Boolean.toString(restorePreviousView));
+        p.setProperty("waterDetection", Boolean.toString(waterDetection));
+        p.setProperty("invalidPlacementProtection", Boolean.toString(invalidPlacementProtection));
+        p.setProperty("alternativePositionSearch", Boolean.toString(alternativePositionSearch));
+        p.setProperty("existingCobwebDetection", Boolean.toString(existingCobwebDetection));
+        p.setProperty("alreadyTrappedTargetProtection", Boolean.toString(alreadyTrappedTargetProtection));
         try {
             Files.createDirectories(path.getParent());
             try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "MoleFight Plate + Cobweb settings"); }
