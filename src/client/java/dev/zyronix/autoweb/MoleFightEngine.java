@@ -87,14 +87,10 @@ public final class MoleFightEngine {
         else {if(MoleFightConfig.restoreSlot&&originalSlot>=0)p.getInventory().setSelectedSlot(originalSlot);reset();}
     }
     private static boolean rotateToward(LocalPlayer p,float yaw,float pitch,int speed,boolean smooth){
-        float step=smooth?speed:180f;
-        p.setYRot(stepAngle(p.getYRot(),yaw,step));
-        p.setXRot(Math.max(-90f,Math.min(90f,stepAngle(p.getXRot(),pitch,step))));
-        return aligned(p,yaw,pitch,2.0f);
+        return VisibleCameraRotation.rotateToward(p,yaw,pitch,speed,smooth);
     }
-    private static float stepAngle(float from,float to,float max){float d=((to-from+540f)%360f)-180f;return from+Math.max(-max,Math.min(max,d));}
     private static boolean aligned(LocalPlayer p,float yaw,float pitch,float tol){
-        return Math.abs(stepAngle(p.getYRot(),yaw,180f)-p.getYRot())<=tol&&Math.abs(p.getXRot()-pitch)<=tol;
+        return VisibleCameraRotation.aligned(p,yaw,pitch,tol);
     }
     private static void restoreView(Minecraft mc){
         LocalPlayer p=mc.player;if(p==null){reset();return;}
