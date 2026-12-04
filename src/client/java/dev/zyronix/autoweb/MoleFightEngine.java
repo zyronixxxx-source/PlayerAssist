@@ -47,6 +47,7 @@ public final class MoleFightEngine {
     private static void prepare(Minecraft mc){
         LocalPlayer p=mc.player;Player t=pending;
         if(t==null||!t.isAlive()||p.distanceTo(t)>4.5||findPlate(p)<0||findWeb(p)<0){reset();return;}
+        if(MoleFightConfig.alreadyTrappedTargetProtection && WebPlacementSafety.targetAlreadyTrapped(mc.level,t)){reset();return;}
         Vec3 predicted=t.position().add(t.getDeltaMovement().scale(MoleFightConfig.predictionMs/1000.0*20.0));
         lockedPlatePos=BlockPos.containing(predicted.x,t.getBoundingBox().minY,predicted.z);
         if (!validPlatePosition(mc,lockedPlatePos) && MoleFightConfig.alternativePositionSearch) {
@@ -93,6 +94,11 @@ public final class MoleFightEngine {
     private static void placePlate(Minecraft mc){
         LocalPlayer p=mc.player;
         if(p==null||findPlate(p)<0||savedPlateHit==null){reset();return;}
+        if(pending!=null && MoleFightConfig.alreadyTrappedTargetProtection && WebPlacementSafety.targetAlreadyTrapped(mc.level,pending)){reset();return;}
+        BlockPos webSpace=lockedPlatePos.above();
+        if(MoleFightConfig.invalidPlacementProtection && !WebPlacementSafety.isReplaceableAndDry(mc.level,lockedPlatePos)){reset();return;}
+        if(MoleFightConfig.waterDetection && (WebPlacementSafety.isWet(mc.level,lockedPlatePos)||WebPlacementSafety.isWet(mc.level,webSpace))){reset();return;}
+        if(MoleFightConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(mc.level,webSpace)){reset();return;}
         p.getInventory().setSelectedSlot(plateSlot);
         if(!validPlatePosition(mc,lockedPlatePos)){reset();return;}
         mc.gameMode.useItemOn(p,InteractionHand.MAIN_HAND,savedPlateHit);
