@@ -43,7 +43,7 @@ public final class TriggerBotEngine {
                     if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target);
                 } else {
                     // No extra delay: use the first tick the normal attack cooldown is ready.
-                    mc.gameMode.attack(player, target);
+                    if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target);
                 }
             }
         }
