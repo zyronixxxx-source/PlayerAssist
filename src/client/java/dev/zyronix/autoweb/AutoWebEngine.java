@@ -71,18 +71,10 @@ public final class AutoWebEngine {
         else { if(oldSlot>=0)p.getInventory().setSelectedSlot(oldSlot); phase=0; oldSlot=-1; }
     }
     private static boolean rotateToward(LocalPlayer p,float yaw,float pitch,int speed,boolean smooth) {
-        float step=smooth?speed:180f;
-        p.setYRot(stepAngle(p.getYRot(),yaw,step));
-        p.setXRot(Math.max(-90f,Math.min(90f,stepAngle(p.getXRot(),pitch,step))));
-        return isAligned(p,yaw,pitch,2.0f);
-    }
-    private static float stepAngle(float from,float to,float max) {
-        float d=((to-from+540f)%360f)-180f;
-        return from+Math.max(-max,Math.min(max,d));
+        return VisibleCameraRotation.rotateToward(p,yaw,pitch,speed,smooth);
     }
     private static boolean isAligned(LocalPlayer p,float yaw,float pitch,float tolerance) {
-        return Math.abs(stepAngle(p.getYRot(),yaw,180f)-p.getYRot())<=tolerance
-            && Math.abs(p.getXRot()-pitch)<=tolerance;
+        return VisibleCameraRotation.aligned(p,yaw,pitch,tolerance);
     }
     private static void restoreView(Minecraft mc) {
         LocalPlayer p=mc.player;
