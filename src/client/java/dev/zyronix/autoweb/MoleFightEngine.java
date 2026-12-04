@@ -226,8 +226,7 @@ public final class MoleFightEngine {
         if (expected == null || !(mc.hitResult instanceof BlockHitResult actual)
                 || actual.getType() != HitResult.Type.BLOCK) return false;
         return actual.getBlockPos().equals(expected.getBlockPos())
-                && actual.getDirection() == expected.getDirection()
-                && actual.getLocation().distanceTo(expected.getLocation()) <= 0.35;
+                && actual.getDirection() == expected.getDirection();
     }
 
     private static void restoreView(Minecraft mc) {
