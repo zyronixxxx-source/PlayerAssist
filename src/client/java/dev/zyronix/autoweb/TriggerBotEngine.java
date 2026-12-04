@@ -34,7 +34,7 @@ public final class TriggerBotEngine {
                     return;
                 }
                 if (cooldown < TriggerBotConfig.criticalCooldownPercent / 100.0F) return;
-                if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target);
+                if (!shouldPauseForItemUse(player)) VanillaAttack.attack(mc, player, target);
             }
             case COMBO -> { if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target); }
             case HYBRID -> {
