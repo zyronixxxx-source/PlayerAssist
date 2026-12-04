@@ -72,11 +72,12 @@ public final class ShieldBreakerEngine {
 
     private static Player findShieldTarget(Minecraft mc, LocalPlayer self) {
         if (!ShieldBreakerConfig.instantDetection && !ShieldBreakerConfig.flickDetection) return null;
-        if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player p
+        if (ShieldBreakerConfig.flickDetection && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player p
                 && p != self && p.isAlive() && isShieldRaised(p) && self.distanceTo(p) <= ShieldBreakerConfig.targetRange) return p;
-        if (ShieldBreakerConfig.sensitivity <= 3) return null;
+        if (!ShieldBreakerConfig.instantDetection) return null;
         Player nearest = null;
-        double best = ShieldBreakerConfig.targetRange * ShieldBreakerConfig.targetRange;
+        double effectiveRange = ShieldBreakerConfig.targetRange * (0.5 + ShieldBreakerConfig.sensitivity / 20.0);
+        double best = effectiveRange * effectiveRange;
         for (Player p : mc.level.players()) {
             if (p == self || !p.isAlive() || !isShieldRaised(p)) continue;
             double d = self.distanceToSqr(p);
@@ -113,6 +114,6 @@ public final class ShieldBreakerEngine {
     private static void reset(LocalPlayer self) {
         if (self != null && waitingForConfirmation && ShieldBreakerConfig.restorePreviousWeapon && originalSlot >= 0 && originalSlot < 9)
             self.getInventory().setSelectedSlot(originalSlot);
-        waitingForConfirmation = false; pendingTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0; seenActivations.clear();
+        waitingForConfirmation = false; pendingTarget = null; queuedTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0; seenActivations.clear();
     }
 }
