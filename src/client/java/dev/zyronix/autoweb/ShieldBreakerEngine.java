@@ -67,8 +67,7 @@ public final class ShieldBreakerEngine {
             finish(mc, false, "Axe switch disabled or axe not selected"); return;
         }
         // A normal client attack: vanilla validates reach, cooldown and server-side shield rules.
-        mc.gameMode.attack(self, target);
-        self.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        VanillaAttack.attack(mc, self, target);
         waitingForConfirmation = true;
         confirmTicks = 8;
     }
