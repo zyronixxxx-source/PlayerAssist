@@ -5,196 +5,408 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+/**
+ * Attack-triggered cobweb placement.
+ *
+ * The engine deliberately separates planning, visible aiming, placement and
+ * server-state confirmation. A placement is never attempted from a planned
+ * rotation alone: the live crosshair must hit the exact planned support face.
+ */
 public final class AutoWebEngine {
+    private static final int IDLE = 0;
+    private static final int AIMING = 1;
+    private static final int CONFIRMING = 2;
+    private static final int RESTORING = 3;
+    private static final int CONFIRMATION_TIMEOUT_TICKS = 8;
+    private static final Direction[] HORIZONTAL = {
+            Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST
+    };
+
     private static Player pending;
-    private static int wait, phase, oldSlot = -1;
+    private static int phase = IDLE;
+    private static int waitTicks;
+    private static int confirmationTicks;
+    private static int oldSlot = -1;
+    private static int webSlot = -1;
+    private static boolean viewCaptured;
     private static float oldYaw, oldPitch, targetYaw, targetPitch;
-    private static BlockHitResult savedHit;
-    private static int savedWebSlot = -1;
+    private static BlockHitResult plannedHit;
+    private static BlockPos plannedPlacement;
+    private static BlockPos plannedFeetCell;
+    private static BlockPos plannedHeadCell;
 
     private AutoWebEngine() {}
-    public static void register() { ClientTickEvents.END_CLIENT_TICK.register(AutoWebEngine::tick); }
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(AutoWebEngine::tick);
+    }
 
     public static void onPlayerHit(Player target) {
         Minecraft mc = Minecraft.getInstance();
-        if (!AutoWebConfig.enabled || mc.player == null || mc.level == null || target == null
-                || target == mc.player || !target.isAlive()) return;
+        if (!AutoWebConfig.enabled || mc.player == null || mc.level == null
+                || target == null || target == mc.player || !target.isAlive()) return;
+        if (phase != IDLE) return;
+        if (mc.player.distanceTo(target) > AutoWebConfig.range) return;
         if (cobwebSlot(mc.player) < 0) return;
         if (AutoWebConfig.alreadyTrappedTargetProtection
                 && WebPlacementSafety.targetAlreadyTrapped(mc.level, target)) return;
+
         pending = target;
-        wait = AutoWebConfig.delayTicks;
-        phase = 0;
-        System.out.println("[MOLEFIGHT][HitWeb] target selected");
+        waitTicks = AutoWebConfig.delayTicks;
+        phase = IDLE;
+        log("target acquired");
     }
 
-    private static int cobwebSlot(Player p) {
-        for (int i = 0; i < 9; i++)
-            if (p.getInventory().getItem(i).is(Items.COBWEB)) return i;
+    private static int cobwebSlot(Player player) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (player.getInventory().getItem(slot).is(Items.COBWEB)) return slot;
+        }
         return -1;
     }
 
     private static void tick(Minecraft mc) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) { clear(); return; }
-        if (phase == 3) { restoreView(mc); return; }
-        if (pending == null || mc.gui.screen() != null) return;
-        if (wait > 0) { wait--; return; }
-        if (phase == 0) prepare(mc);
-        else if (phase == 1) aimAndPlace(mc);
+        if (mc.player == null || mc.level == null || mc.gameMode == null) {
+            resetWithoutPlayer();
+            return;
+        }
+
+        if (phase == RESTORING) {
+            restoreView(mc);
+            return;
+        }
+
+        if (!AutoWebConfig.enabled || mc.gui.screen() != null) {
+            if (pending != null || phase != IDLE) finish(mc, "cancelled: module disabled or screen opened");
+            return;
+        }
+
+        if (phase == CONFIRMING) {
+            confirmPlacement(mc);
+            return;
+        }
+
+        if (pending == null) return;
+        if (!pending.isAlive() || pending.isRemoved()
+                || mc.player.distanceTo(pending) > AutoWebConfig.range) {
+            finish(mc, "cancelled: target invalid or out of range");
+            return;
+        }
+
+        if (waitTicks > 0) {
+            waitTicks--;
+            return;
+        }
+
+        if (phase == IDLE) prepare(mc);
+        else if (phase == AIMING) aimAndPlace(mc);
     }
 
-    private record Candidate(BlockPos pos, BlockHitResult hit) {}
+    private record Candidate(BlockPos placement, BlockHitResult supportHit) {}
 
     private static void prepare(Minecraft mc) {
-        LocalPlayer p = mc.player;
-        Player t = pending;
-        if (t == null || !t.isAlive() || p.distanceTo(t) > AutoWebConfig.range) { clear(); return; }
-        if (AutoWebConfig.alreadyTrappedTargetProtection
-                && WebPlacementSafety.targetAlreadyTrapped(mc.level, t)) { clear(); return; }
-        savedWebSlot = cobwebSlot(p);
-        if (savedWebSlot < 0) { clear(); return; }
-
-        BlockPos feet = BlockPos.containing(t.getX(), t.getBoundingBox().minY + 0.01, t.getZ());
-        BlockPos head = BlockPos.containing(t.getX(), t.getEyeY(), t.getZ());
-        Candidate candidate = null;
-        if (AutoWebConfig.smartWebPlacement) {
-            if (AutoWebConfig.headWebPriority && AutoWebConfig.headWebDetection)
-                candidate = findCandidate(mc.level, head);
-            if (candidate == null && AutoWebConfig.feetWebFallback)
-                candidate = findCandidate(mc.level, feet);
-        } else {
-            candidate = findCandidate(mc.level,
-                    AutoWebConfig.placement == AutoWebConfig.Placement.HEAD ? head : feet);
+        LocalPlayer player = mc.player;
+        Player target = pending;
+        if (target == null || !target.isAlive()) {
+            finish(mc, "cancelled: target unavailable");
+            return;
         }
+
+        if (AutoWebConfig.alreadyTrappedTargetProtection
+                && WebPlacementSafety.targetAlreadyTrapped(mc.level, target)) {
+            finish(mc, "cancelled: target already webbed");
+            return;
+        }
+
+        webSlot = cobwebSlot(player);
+        if (webSlot < 0) {
+            finish(mc, "cancelled: no cobweb in hotbar");
+            return;
+        }
+
+        oldSlot = player.getInventory().getSelectedSlot();
+        oldYaw = player.getYRot();
+        oldPitch = player.getXRot();
+        viewCaptured = true;
+
+        if (!replan(mc, true)) {
+            finish(mc, "cancelled: no valid head/feet placement");
+            return;
+        }
+
+        player.getInventory().setSelectedSlot(webSlot);
+        if (player.getInventory().getSelectedSlot() != webSlot
+                || !player.getMainHandItem().is(Items.COBWEB)) {
+            finish(mc, "cancelled: cobweb slot selection failed");
+            return;
+        }
+
+        phase = AIMING;
+        log("plan locked; visible aim started");
+    }
+
+    /**
+     * Head-first smart placement. Head placement is selected only when the
+     * target's head cell has a replaceable, dry space and a valid support face.
+     * Otherwise feet placement is tried, followed by optional side positions.
+     */
+    private static boolean replan(Minecraft mc, boolean initial) {
+        Player target = pending;
+        if (target == null) return false;
+
+        BlockPos feet = BlockPos.containing(
+                target.getX(), target.getBoundingBox().minY + 0.05, target.getZ());
+        BlockPos head = BlockPos.containing(
+                target.getX(), target.getBoundingBox().maxY - 0.05, target.getZ());
+
+        Candidate candidate = chooseCandidate(mc.level, feet, head);
+        if (candidate == null) return false;
+
+        plannedFeetCell = feet;
+        plannedHeadCell = head;
+        plannedPlacement = candidate.placement();
+        plannedHit = candidate.supportHit();
+        updateAim(playerOf(mc), plannedHit);
+        if (!initial) log("target moved; placement plan refreshed");
+        return true;
+    }
+
+    private static Candidate chooseCandidate(Level level, BlockPos feet, BlockPos head) {
+        Candidate candidate = null;
+        BlockPos base = feet;
+
+        if (AutoWebConfig.smartWebPlacement) {
+            if (AutoWebConfig.headWebPriority && AutoWebConfig.headWebDetection) {
+                candidate = findCandidate(level, head);
+                if (candidate != null) base = head;
+            }
+            if (candidate == null && AutoWebConfig.feetWebFallback) {
+                candidate = findCandidate(level, feet);
+                if (candidate != null) base = feet;
+            }
+        } else {
+            base = AutoWebConfig.placement == AutoWebConfig.Placement.HEAD ? head : feet;
+            candidate = findCandidate(level, base);
+        }
+
         if (candidate == null && AutoWebConfig.alternativePositionSearch) {
-            BlockPos base = AutoWebConfig.smartWebPlacement ? feet
-                    : (AutoWebConfig.placement == AutoWebConfig.Placement.HEAD ? head : feet);
-            for (Direction d : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
-                candidate = findCandidate(mc.level, base.relative(d));
+            for (Direction direction : HORIZONTAL) {
+                candidate = findCandidate(level, base.relative(direction));
                 if (candidate != null) break;
             }
         }
-        if (candidate == null) { log("no valid placement position"); clear(); return; }
-
-        savedHit = candidate.hit();
-        BlockPos placement = candidate.pos();
-        System.out.println("[MOLEFIGHT][HitWeb] placement position selected: " + placement);
-        Vec3 hit = savedHit.getLocation();
-        double dx = hit.x - p.getX(), dy = hit.y - p.getEyeY(), dz = hit.z - p.getZ();
-        targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-        targetPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-        oldYaw = p.getYRot();
-        oldPitch = p.getXRot();
-        oldSlot = p.getInventory().getSelectedSlot();
-        p.getInventory().setSelectedSlot(savedWebSlot);
-        phase = 1;
-        log("rotation started");
+        return candidate;
     }
 
-    private static Candidate findCandidate(Level level, BlockPos pos) {
-        if (AutoWebConfig.invalidPlacementProtection) {
-            if (!WebPlacementSafety.isReplaceableAndDry(level, pos)) return null;
-        } else if (!level.getBlockState(pos).canBeReplaced()) return null;
-        if (AutoWebConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(level, pos)) return null;
-        if (AutoWebConfig.waterDetection && WebPlacementSafety.isWet(level, pos)) return null;
+    private static Candidate findCandidate(Level level, BlockPos placement) {
+        if (!isReplaceablePlacement(level, placement)) return null;
 
-        BlockPos below = pos.below();
+        BlockPos below = placement.below();
         if (level.getBlockState(below).isSolid()) {
-            Vec3 hit = Vec3.atCenterOf(below).add(0, 0.5, 0);
-            return new Candidate(pos, new BlockHitResult(hit, Direction.UP, below, false));
+            Vec3 hit = new Vec3(placement.getX() + 0.5, placement.getY(),
+                    placement.getZ() + 0.5);
+            return new Candidate(placement,
+                    new BlockHitResult(hit, Direction.UP, below, false));
         }
+
         if (AutoWebConfig.wallAwarePlacement) {
-            for (Direction direction : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
-                BlockPos support = pos.relative(direction);
+            for (Direction direction : HORIZONTAL) {
+                BlockPos support = placement.relative(direction);
                 if (!level.getBlockState(support).isSolid()) continue;
-                Vec3 hit = Vec3.atCenterOf(support).add(
-                        direction.getOpposite().getStepX() * 0.5,
-                        direction.getOpposite().getStepY() * 0.5,
-                        direction.getOpposite().getStepZ() * 0.5);
-                return new Candidate(pos, new BlockHitResult(hit, direction.getOpposite(), support, false));
+
+                Direction face = direction.getOpposite();
+                Vec3 hit = new Vec3(
+                        support.getX() + 0.5 + face.getStepX() * 0.5,
+                        support.getY() + 0.5,
+                        support.getZ() + 0.5 + face.getStepZ() * 0.5);
+                return new Candidate(placement,
+                        new BlockHitResult(hit, face, support, false));
             }
         }
         return null;
     }
 
+    private static boolean isReplaceablePlacement(Level level, BlockPos pos) {
+        if (AutoWebConfig.invalidPlacementProtection) {
+            if (!WebPlacementSafety.isReplaceableAndDry(level, pos)) return false;
+        } else if (!level.getBlockState(pos).canBeReplaced()) {
+            return false;
+        }
+        if (AutoWebConfig.waterDetection && WebPlacementSafety.isWet(level, pos)) return false;
+        return !AutoWebConfig.existingCobwebDetection || !WebPlacementSafety.isCobweb(level, pos);
+    }
+
     private static void aimAndPlace(Minecraft mc) {
-        LocalPlayer p = mc.player;
-        if (p == null || savedHit == null || pending == null || !pending.isAlive()
-                || p.distanceTo(pending) > AutoWebConfig.range) { log("cancelled: target invalid"); clear(); return; }
-
-        BlockPos placementPos = savedHit.getBlockPos().relative(savedHit.getDirection());
-        if (!placementStillValid(mc, placementPos)) { log("cancelled: placement invalid"); clear(); return; }
-
-        if (AutoWebConfig.visibleAim) {
-            if (!VisibleCameraRotation.rotateToward(p, targetYaw, targetPitch,
-                    AutoWebConfig.rotationSpeed, AutoWebConfig.smoothRotation)) return;
-        } else if (!VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)) {
-            log("cancelled: visible aim disabled and camera not aligned");
-            clear();
+        LocalPlayer player = mc.player;
+        Player target = pending;
+        if (player == null || target == null || plannedHit == null
+                || !target.isAlive() || target.isRemoved()
+                || player.distanceTo(target) > AutoWebConfig.range) {
+            finish(mc, "cancelled: target lost during aim");
             return;
         }
 
-        if (!VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)) return;
-        if (!isActualCrosshairAligned(mc)) return;
-        if (!placementStillValid(mc, placementPos)) { log("cancelled: position changed during aim"); clear(); return; }
         if (AutoWebConfig.alreadyTrappedTargetProtection
-                && WebPlacementSafety.targetAlreadyTrapped(mc.level, pending)) {
-            log("cancelled: target already trapped"); clear(); return;
+                && WebPlacementSafety.targetAlreadyTrapped(mc.level, target)) {
+            finish(mc, "cancelled: target became webbed");
+            return;
         }
 
-        BlockHitResult actualHit = (BlockHitResult) mc.hitResult;
-        log("aim validated; placement attempted");
-        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, actualHit);
-        boolean predictedPlaced = WebPlacementSafety.isCobweb(mc.level, placementPos);
-        log(predictedPlaced ? "placement confirmed locally" : "placement not confirmed locally");
-        pending = null;
-        savedHit = null;
-        if (AutoWebConfig.restorePreviousView) phase = 3;
-        else {
-            if (oldSlot >= 0) p.getInventory().setSelectedSlot(oldSlot);
-            phase = 0;
-            oldSlot = -1;
+        BlockPos feetNow = BlockPos.containing(
+                target.getX(), target.getBoundingBox().minY + 0.05, target.getZ());
+        BlockPos headNow = BlockPos.containing(
+                target.getX(), target.getBoundingBox().maxY - 0.05, target.getZ());
+        if (!feetNow.equals(plannedFeetCell) || !headNow.equals(plannedHeadCell)) {
+            if (!replan(mc, false)) {
+                finish(mc, "cancelled: no valid placement after target movement");
+                return;
+            }
         }
+
+        if (!placementStillValid(mc)) {
+            finish(mc, "cancelled: placement or support changed");
+            return;
+        }
+
+        if (player.getInventory().getSelectedSlot() != webSlot
+                || !player.getMainHandItem().is(Items.COBWEB)) {
+            finish(mc, "cancelled: selected item changed");
+            return;
+        }
+
+        updateAim(player, plannedHit);
+        if (AutoWebConfig.visibleAim) {
+            if (!VisibleCameraRotation.rotateToward(player, targetYaw, targetPitch,
+                    AutoWebConfig.rotationSpeed, AutoWebConfig.smoothRotation)) return;
+        } else if (!VisibleCameraRotation.aligned(player, targetYaw, targetPitch, 1.5f)) {
+            finish(mc, "cancelled: camera is not aligned");
+            return;
+        }
+
+        if (!VisibleCameraRotation.aligned(player, targetYaw, targetPitch, 1.5f)) return;
+        if (!isActualCrosshairAligned(mc)) return;
+        if (!placementStillValid(mc)) {
+            finish(mc, "cancelled: final placement validation failed");
+            return;
+        }
+
+        // Final guard: aim must be correct before this call. Never place using
+        // the saved synthetic hit; use only the live Minecraft crosshair result.
+        BlockHitResult actualHit = (BlockHitResult) mc.hitResult;
+        log("aim validated; sending cobweb placement");
+        mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, actualHit);
+        confirmationTicks = 0;
+        phase = CONFIRMING;
+    }
+
+    private static void confirmPlacement(Minecraft mc) {
+        if (plannedPlacement != null && WebPlacementSafety.isCobweb(mc.level, plannedPlacement)) {
+            log("cobweb placement confirmed in client world");
+            finish(mc, "completed");
+            return;
+        }
+        if (++confirmationTicks >= CONFIRMATION_TIMEOUT_TICKS) {
+            finish(mc, "placement not confirmed; no retry sent");
+        }
+    }
+
+    private static boolean placementStillValid(Minecraft mc) {
+        if (plannedPlacement == null || plannedHit == null) return false;
+        if (!isReplaceablePlacement(mc.level, plannedPlacement)) return false;
+
+        BlockPos support = plannedHit.getBlockPos();
+        if (!mc.level.getBlockState(support).isSolid()) return false;
+        return support.relative(plannedHit.getDirection()).equals(plannedPlacement);
     }
 
     private static boolean isActualCrosshairAligned(Minecraft mc) {
-        if (!(mc.hitResult instanceof BlockHitResult actual) || actual.getType() != HitResult.Type.BLOCK)
-            return false;
-        return actual.getBlockPos().equals(savedHit.getBlockPos())
-                && actual.getDirection() == savedHit.getDirection();
+        if (!(mc.hitResult instanceof BlockHitResult actual)
+                || actual.getType() != HitResult.Type.BLOCK) return false;
+        return actual.getBlockPos().equals(plannedHit.getBlockPos())
+                && actual.getDirection() == plannedHit.getDirection();
     }
 
-    private static boolean placementStillValid(Minecraft mc, BlockPos pos) {
-        if (AutoWebConfig.invalidPlacementProtection
-                && !WebPlacementSafety.isReplaceableAndDry(mc.level, pos)) return false;
-        if (!mc.level.getBlockState(pos).canBeReplaced()) return false;
-        if (AutoWebConfig.waterDetection && WebPlacementSafety.isWet(mc.level, pos)) return false;
-        return !AutoWebConfig.existingCobwebDetection || !WebPlacementSafety.isCobweb(mc.level, pos);
+    private static void updateAim(LocalPlayer player, BlockHitResult hit) {
+        if (player == null || hit == null) return;
+        Vec3 point = hit.getLocation();
+        double dx = point.x - player.getX();
+        double dy = point.y - player.getEyeY();
+        double dz = point.z - player.getZ();
+        targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        targetPitch = (float) -Math.toDegrees(
+                Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+    }
+
+    private static LocalPlayer playerOf(Minecraft mc) {
+        return mc.player;
+    }
+
+    private static void finish(Minecraft mc, String reason) {
+        if (reason != null) log(reason);
+        pending = null;
+        plannedHit = null;
+        plannedPlacement = null;
+        waitTicks = 0;
+        confirmationTicks = 0;
+        webSlot = -1;
+
+        LocalPlayer player = mc.player;
+        if (player == null) {
+            resetWithoutPlayer();
+            return;
+        }
+
+        if (oldSlot >= 0 && oldSlot < 9) {
+            player.getInventory().setSelectedSlot(oldSlot);
+        }
+        if (viewCaptured && AutoWebConfig.restorePreviousView) {
+            phase = RESTORING;
+        } else {
+            oldSlot = -1;
+            viewCaptured = false;
+            phase = IDLE;
+        }
     }
 
     private static void restoreView(Minecraft mc) {
-        LocalPlayer p = mc.player;
-        if (p == null) { clear(); return; }
-        if (oldSlot >= 0 && oldSlot < 9) p.getInventory().setSelectedSlot(oldSlot);
-        if (!VisibleCameraRotation.rotateToward(p, oldYaw, oldPitch, AutoWebConfig.rotationSpeed, true)) return;
+        LocalPlayer player = mc.player;
+        if (player == null) {
+            resetWithoutPlayer();
+            return;
+        }
+        if (oldSlot >= 0 && oldSlot < 9) {
+            player.getInventory().setSelectedSlot(oldSlot);
+        }
+        if (!viewCaptured || !VisibleCameraRotation.rotateToward(
+                player, oldYaw, oldPitch, AutoWebConfig.rotationSpeed, true)) return;
+
         oldSlot = -1;
-        phase = 0;
+        viewCaptured = false;
+        phase = IDLE;
     }
 
-    private static void log(String message) { System.out.println("[MOLEFIGHT][HitWeb] " + message); }
-    private static void clear() {
+    private static void resetWithoutPlayer() {
         pending = null;
-        savedHit = null;
-        phase = 0;
-        wait = 0;
-        savedWebSlot = -1;
+        phase = IDLE;
+        waitTicks = 0;
+        confirmationTicks = 0;
+        oldSlot = -1;
+        webSlot = -1;
+        viewCaptured = false;
+        plannedHit = null;
+        plannedPlacement = null;
+        plannedFeetCell = null;
+        plannedHeadCell = null;
+    }
+
+    private static void log(String message) {
+        System.out.println("[MOLEFIGHT][HitWeb] " + message);
     }
 }
