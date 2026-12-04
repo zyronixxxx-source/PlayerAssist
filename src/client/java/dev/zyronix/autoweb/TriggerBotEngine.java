@@ -14,6 +14,8 @@ public final class TriggerBotEngine {
 
     private static void tick(Minecraft mc) {
         if (!TriggerBotConfig.enabled || mc.player == null || mc.level == null || mc.gameMode == null || mc.gui.screen() != null) return;
+        // Preserve every active item-use action before even evaluating a target.
+        if (shouldPauseForItemUse(mc.player)) return;
         if (!(mc.hitResult instanceof EntityHitResult hit)) return;
         Entity entity = hit.getEntity();
         if (TriggerBotConfig.targetPlayersOnly && !(entity instanceof Player)) return;
@@ -32,19 +34,36 @@ public final class TriggerBotEngine {
                     return;
                 }
                 if (cooldown < TriggerBotConfig.criticalCooldownPercent / 100.0F) return;
-                mc.gameMode.attack(player, target);
+                if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target);
             }
-            case COMBO -> mc.gameMode.attack(player, target);
+            case COMBO -> { if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target); }
             case HYBRID -> {
                 if (TriggerBotConfig.criticalPriority && critNow
                         && cooldown >= TriggerBotConfig.criticalCooldownPercent / 100.0F) {
-                    mc.gameMode.attack(player, target);
+                    if (!shouldPauseForItemUse(player)) mc.gameMode.attack(player, target);
                 } else {
                     // No extra delay: use the first tick the normal attack cooldown is ready.
                     mc.gameMode.attack(player, target);
                 }
             }
         }
+    }
+
+    /**
+     * isUsingItem() is the authoritative client-side active-use state. Animation
+     * classification only controls the individual opt-outs when the master
+     * pause setting is disabled; it is not inferred from the held item name.
+     */
+    private static boolean shouldPauseForItemUse(LocalPlayer player) {
+        if (!player.isUsingItem()) return false;
+        if (TriggerBotConfig.pauseDuringItemUse) return true;
+        String animation = String.valueOf(player.getUseItem().getUseAnimation()).toUpperCase(java.util.Locale.ROOT);
+        if (animation.contains("EAT")) return TriggerBotConfig.pauseWhileEating;
+        if (animation.contains("DRINK")) return TriggerBotConfig.pauseWhileDrinking;
+        if (animation.contains("BLOCK")) return TriggerBotConfig.pauseWhileUsingShield;
+        if (animation.contains("BOW") || animation.contains("CROSSBOW") || animation.contains("SPEAR"))
+            return TriggerBotConfig.pauseWhileChargingWeapons;
+        return false;
     }
 
     private static boolean canCritical(LocalPlayer p) {
