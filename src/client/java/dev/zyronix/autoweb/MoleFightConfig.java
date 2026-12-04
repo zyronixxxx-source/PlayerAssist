@@ -28,7 +28,7 @@ public final class MoleFightConfig {
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
-            toggleKey = clamp(parse(p, "toggleKey", "72"), 1, 348);
+            toggleKey = clamp(parse(p, "toggleKey", "72"), -1, 348);
             rotationSpeed = clamp(parse(p, "rotationSpeed", "18"), 1, 180);
             predictionMs = clamp(parse(p, "predictionMs", "100"), 0, 500);
             placementDelay = clamp(parse(p, "placementDelay", "0"), 0, 5);
