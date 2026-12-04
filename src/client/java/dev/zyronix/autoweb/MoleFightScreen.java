@@ -177,7 +177,7 @@ public final class MoleFightScreen extends Screen {
         case "plate"->{MoleFightConfig.enabled=true;MoleFightConfig.toggleKey=72;MoleFightConfig.rotationSpeed=18;MoleFightConfig.predictionMs=100;MoleFightConfig.placementDelay=0;MoleFightConfig.restoreSlot=true;MoleFightConfig.visibleAim=true;MoleFightConfig.smoothRotation=true;MoleFightConfig.restorePreviousView=true;}
         case "trigger"->{TriggerBotConfig.enabled=false;TriggerBotConfig.toggleKey=82;TriggerBotConfig.mode=TriggerBotConfig.Mode.HYBRID;TriggerBotConfig.criticalPriority=true;TriggerBotConfig.comboOptimization=true;TriggerBotConfig.autoJump=false;TriggerBotConfig.targetPlayersOnly=true;TriggerBotConfig.range=3.5f;TriggerBotConfig.attackCooldownPercent=100;TriggerBotConfig.criticalCooldownPercent=100;TriggerBotConfig.pauseWhileEating=true;TriggerBotConfig.pauseWhileDrinking=true;TriggerBotConfig.pauseWhileUsingShield=true;TriggerBotConfig.pauseWhileChargingWeapons=true;TriggerBotConfig.pauseDuringItemUse=true;}
         default->{ShieldBreakerConfig.enabled=false;ShieldBreakerConfig.toggleKey=66;ShieldBreakerConfig.instantDetection=true;ShieldBreakerConfig.flickDetection=true;ShieldBreakerConfig.autoAxeSwitch=true;ShieldBreakerConfig.visibleSlotSwitching=true;ShieldBreakerConfig.autoAttack=true;ShieldBreakerConfig.targetRange=4.5f;ShieldBreakerConfig.sensitivity=5;ShieldBreakerConfig.restorePreviousWeapon=true;ShieldBreakerConfig.breakConfirmation=true;ShieldBreakerConfig.notifications=true;}
-    }save();scroll=0;}
+    }save();AutoWebClient.syncKeyMappings();scroll=0;}
 
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         int mx=(int)e.x(),my=(int)e.y(),b=e.button();
