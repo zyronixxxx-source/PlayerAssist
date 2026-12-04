@@ -22,6 +22,16 @@ public final class AutoWebConfig {
     public static boolean restorePreviousView = true;
     public static int delayTicks = 0;
     public static int range = 4;
+    public static boolean smartWebPlacement = true;
+    public static boolean headWebPriority = true;
+    public static boolean feetWebFallback = true;
+    public static boolean headWebDetection = true;
+    public static boolean wallAwarePlacement = true;
+    public static boolean waterDetection = true;
+    public static boolean invalidPlacementProtection = true;
+    public static boolean alternativePositionSearch = false;
+    public static boolean existingCobwebDetection = true;
+    public static boolean alreadyTrappedTargetProtection = true;
     private static Path path;
     private AutoWebConfig() {}
 
@@ -41,6 +51,16 @@ public final class AutoWebConfig {
             restorePreviousView = Boolean.parseBoolean(p.getProperty("restorePreviousView", "true"));
             delayTicks = Math.max(0, Math.min(3, Integer.parseInt(p.getProperty("delayTicks", "0"))));
             range = Math.max(2, Math.min(6, Integer.parseInt(p.getProperty("range", "4"))));
+            smartWebPlacement = Boolean.parseBoolean(p.getProperty("smartWebPlacement", "true"));
+            headWebPriority = Boolean.parseBoolean(p.getProperty("headWebPriority", "true"));
+            feetWebFallback = Boolean.parseBoolean(p.getProperty("feetWebFallback", "true"));
+            headWebDetection = Boolean.parseBoolean(p.getProperty("headWebDetection", "true"));
+            wallAwarePlacement = Boolean.parseBoolean(p.getProperty("wallAwarePlacement", "true"));
+            waterDetection = Boolean.parseBoolean(p.getProperty("waterDetection", "true"));
+            invalidPlacementProtection = Boolean.parseBoolean(p.getProperty("invalidPlacementProtection", "true"));
+            alternativePositionSearch = Boolean.parseBoolean(p.getProperty("alternativePositionSearch", "false"));
+            existingCobwebDetection = Boolean.parseBoolean(p.getProperty("existingCobwebDetection", "true"));
+            alreadyTrappedTargetProtection = Boolean.parseBoolean(p.getProperty("alreadyTrappedTargetProtection", "true"));
         } catch (Exception e) { System.err.println("[AutoWeb] Config load failed: " + e.getMessage()); }
     }
     private static <T extends Enum<T>> T enumValue(Class<T> type, String value, T fallback) {
@@ -59,6 +79,16 @@ public final class AutoWebConfig {
         p.setProperty("restorePreviousView", Boolean.toString(restorePreviousView));
         p.setProperty("delayTicks", Integer.toString(delayTicks));
         p.setProperty("range", Integer.toString(range));
+        p.setProperty("smartWebPlacement", Boolean.toString(smartWebPlacement));
+        p.setProperty("headWebPriority", Boolean.toString(headWebPriority));
+        p.setProperty("feetWebFallback", Boolean.toString(feetWebFallback));
+        p.setProperty("headWebDetection", Boolean.toString(headWebDetection));
+        p.setProperty("wallAwarePlacement", Boolean.toString(wallAwarePlacement));
+        p.setProperty("waterDetection", Boolean.toString(waterDetection));
+        p.setProperty("invalidPlacementProtection", Boolean.toString(invalidPlacementProtection));
+        p.setProperty("alternativePositionSearch", Boolean.toString(alternativePositionSearch));
+        p.setProperty("existingCobwebDetection", Boolean.toString(existingCobwebDetection));
+        p.setProperty("alreadyTrappedTargetProtection", Boolean.toString(alreadyTrappedTargetProtection));
         try {
             Files.createDirectories(path.getParent());
             try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "AutoWeb settings"); }
