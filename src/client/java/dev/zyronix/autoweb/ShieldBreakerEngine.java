@@ -7,20 +7,21 @@ import net.minecraft.world.entity.Entity;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.EntityHitResult;
 
 /**
- * Client-side best-effort shield watcher. It only reacts to shield-use state
- * replicated to this client; it never fabricates packets or bypasses cooldowns.
+ * Client-side best-effort shield watcher. Detection is limited to shield-use
+ * state replicated to this client; server-side shield-break confirmation is
+ * not exposed authoritatively by vanilla client state.
  */
 public final class ShieldBreakerEngine {
     private static Player pendingTarget, queuedTarget;
-    private static int originalSlot = -1, axeSlot = -1, confirmTicks = 0;
-    private static boolean waitingForConfirmation;
+    private static int originalSlot = -1, axeSlot = -1, queuedAxeSlot = -1;
+    private static boolean waitingForConfirmation, axeResolved;
+    private static long activationDetectedAtNanos, confirmationDeadlineNanos;
     private static final Set<Integer> seenActivations = new HashSet<>();
     private ShieldBreakerEngine() {}
 
@@ -33,43 +34,90 @@ public final class ShieldBreakerEngine {
             return;
         }
         if (waitingForConfirmation) {
-            confirmTicks--;
             if (pendingTarget == null || !pendingTarget.isAlive()) { finish(mc, false, "Target lost"); return; }
             if (ShieldBreakerConfig.breakConfirmation && !isShieldRaised(pendingTarget)) {
-                finish(mc, true, "Shield use ended (observed)");
+                finish(mc, true, "Shield use ended; server-side break unverified");
                 return;
             }
-            if (confirmTicks <= 0) finish(mc, false, "No shield-disable confirmation");
+            if (System.nanoTime() >= confirmationDeadlineNanos) finish(mc, false, "No observable shield-use end");
             return;
         }
+
         pruneReleasedActivations(mc);
         Player target = findShieldTarget(mc, self);
-        if (target == null) { seenActivations.clear(); queuedTarget = null; return; }
+        if (target == null) {
+            seenActivations.clear(); queuedTarget = null; queuedAxeSlot = -1; axeResolved = false;
+            activationDetectedAtNanos = 0L;
+            return;
+        }
         int id = target.getId();
         if (!seenActivations.contains(id)) {
             seenActivations.add(id);
             queuedTarget = target;
+            queuedAxeSlot = -1;
+            axeResolved = false;
+            activationDetectedAtNanos = System.nanoTime();
+            ShieldBreakerConfig.lastDetectionMs = 0;
+            ShieldBreakerConfig.lastAxeSelectionMs = 0;
+            ShieldBreakerConfig.lastEligibilityMs = 0;
+            ShieldBreakerConfig.lastAttackExecutionMs = 0;
+            ShieldBreakerConfig.lastConfirmationMs = 0;
+            ShieldBreakerConfig.lastDelayReason = "Detected; processing client tick";
         }
-        // Keep this activation queued until vanilla cooldown permits one attack.
         if (queuedTarget != target) return;
-        int slot = findAxe(self);
-        if (slot < 0) { notify(mc, "Shield detected: no hotbar axe"); queuedTarget = null; return; }
-        if (!ShieldBreakerConfig.autoAttack) { notify(mc, "Shield detected"); queuedTarget = null; return; }
-        if (self.distanceTo(target) > ShieldBreakerConfig.targetRange || self.getAttackStrengthScale(0.0F) < 1.0F) return;
+
+        long now = System.nanoTime();
+        long elapsedMs = (now - activationDetectedAtNanos) / 1_000_000L;
+        if (elapsedMs < ShieldBreakerConfig.delayMs) {
+            ShieldBreakerConfig.lastDelayReason = "Configured delay";
+            return;
+        }
+        if (!axeResolved) {
+            long scanStart = System.nanoTime();
+            queuedAxeSlot = findAxe(self);
+            ShieldBreakerConfig.lastAxeSelectionMs = (System.nanoTime() - scanStart) / 1_000_000L;
+            axeResolved = true;
+        }
+        if (queuedAxeSlot < 0) {
+            ShieldBreakerConfig.lastDelayReason = "No hotbar axe";
+            notify(mc, "Shield detected: no hotbar axe");
+            queuedTarget = null;
+            return;
+        }
+        if (!ShieldBreakerConfig.autoAttack) {
+            ShieldBreakerConfig.lastDelayReason = "Auto Attack disabled";
+            notify(mc, "Shield detected");
+            queuedTarget = null;
+            return;
+        }
+        if (self.distanceTo(target) > ShieldBreakerConfig.targetRange) {
+            ShieldBreakerConfig.lastDelayReason = "Target outside configured range";
+            return;
+        }
+        if (self.getAttackStrengthScale(0.0F) < 1.0F) {
+            ShieldBreakerConfig.lastDelayReason = "Waiting for vanilla attack cooldown";
+            return;
+        }
+        ShieldBreakerConfig.lastEligibilityMs = elapsedMs;
+        ShieldBreakerConfig.lastDelayReason = "Attack eligible";
+
+        originalSlot = self.getInventory().getSelectedSlot();
+        axeSlot = queuedAxeSlot;
+        if (ShieldBreakerConfig.autoAxeSwitch && ShieldBreakerConfig.visibleSlotSwitching)
+            self.getInventory().setSelectedSlot(axeSlot);
+        if (!isAxe(self.getMainHandItem())) {
+            ShieldBreakerConfig.lastDelayReason = "Axe not selected; attack cancelled";
+            queuedTarget = null;
+            return;
+        }
+
         pendingTarget = target;
         queuedTarget = null;
-        originalSlot = self.getInventory().getSelectedSlot();
-        axeSlot = slot;
-        if (ShieldBreakerConfig.autoAxeSwitch && ShieldBreakerConfig.visibleSlotSwitching) self.getInventory().setSelectedSlot(axeSlot);
-        else if (!self.getMainHandItem().is(Items.IRON_AXE) && !self.getMainHandItem().is(Items.DIAMOND_AXE)
-                && !self.getMainHandItem().is(Items.NETHERITE_AXE) && !self.getMainHandItem().is(Items.GOLDEN_AXE)
-                && !self.getMainHandItem().is(Items.STONE_AXE) && !self.getMainHandItem().is(Items.WOODEN_AXE)) {
-            finish(mc, false, "Axe switch disabled or axe not selected"); return;
-        }
-        // A normal client attack: vanilla validates reach, cooldown and server-side shield rules.
+        long attackStart = System.nanoTime();
         VanillaAttack.attack(mc, self, target);
+        ShieldBreakerConfig.lastAttackExecutionMs = (System.nanoTime() - attackStart) / 1_000_000L;
         waitingForConfirmation = true;
-        confirmTicks = 8;
+        confirmationDeadlineNanos = System.nanoTime() + 400_000_000L;
     }
 
     private static void pruneReleasedActivations(Minecraft mc) {
@@ -102,28 +150,37 @@ public final class ShieldBreakerEngine {
         return use.is(Items.SHIELD);
     }
 
+    private static boolean isAxe(ItemStack stack) {
+        return stack.is(Items.WOODEN_AXE) || stack.is(Items.STONE_AXE) || stack.is(Items.IRON_AXE)
+                || stack.is(Items.GOLDEN_AXE) || stack.is(Items.DIAMOND_AXE) || stack.is(Items.NETHERITE_AXE);
+    }
+
     private static int findAxe(LocalPlayer p) {
-        for (int i = 0; i < 9; i++) {
-            var item = p.getInventory().getItem(i).getItem();
-            if (item == Items.WOODEN_AXE || item == Items.STONE_AXE || item == Items.IRON_AXE
-                    || item == Items.GOLDEN_AXE || item == Items.DIAMOND_AXE || item == Items.NETHERITE_AXE) return i;
-        }
+        for (int i = 0; i < 9; i++) if (isAxe(p.getInventory().getItem(i))) return i;
         return -1;
     }
 
-    private static void finish(Minecraft mc, boolean confirmed, String message) {
+    private static void finish(Minecraft mc, boolean observed, String message) {
         if (mc.player != null && ShieldBreakerConfig.restorePreviousWeapon && originalSlot >= 0 && originalSlot < 9)
             mc.player.getInventory().setSelectedSlot(originalSlot);
-        if (confirmed) notify(mc, "§a" + message);
+        if (activationDetectedAtNanos != 0L)
+            ShieldBreakerConfig.lastConfirmationMs = (System.nanoTime() - activationDetectedAtNanos) / 1_000_000L;
+        if (observed) notify(mc, "§e" + message);
         else if (ShieldBreakerConfig.notifications) notify(mc, "§e" + message);
-        waitingForConfirmation = false; pendingTarget = null; queuedTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0;
+        waitingForConfirmation = false; pendingTarget = null; queuedTarget = null;
+        originalSlot = -1; axeSlot = -1; queuedAxeSlot = -1; axeResolved = false;
+        activationDetectedAtNanos = 0L; confirmationDeadlineNanos = 0L;
     }
+
     private static void notify(Minecraft mc, String message) {
         if (ShieldBreakerConfig.notifications) System.out.println("[MoleFight ShieldBreaker] " + message);
     }
+
     private static void reset(LocalPlayer self) {
         if (self != null && waitingForConfirmation && ShieldBreakerConfig.restorePreviousWeapon && originalSlot >= 0 && originalSlot < 9)
             self.getInventory().setSelectedSlot(originalSlot);
-        waitingForConfirmation = false; pendingTarget = null; queuedTarget = null; originalSlot = -1; axeSlot = -1; confirmTicks = 0; seenActivations.clear();
+        waitingForConfirmation = false; pendingTarget = null; queuedTarget = null;
+        originalSlot = -1; axeSlot = -1; queuedAxeSlot = -1; axeResolved = false;
+        activationDetectedAtNanos = 0L; confirmationDeadlineNanos = 0L; seenActivations.clear();
     }
 }
