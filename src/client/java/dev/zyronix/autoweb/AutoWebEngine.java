@@ -169,8 +169,7 @@ public final class AutoWebEngine {
         if (!(mc.hitResult instanceof BlockHitResult actual) || actual.getType() != HitResult.Type.BLOCK)
             return false;
         return actual.getBlockPos().equals(savedHit.getBlockPos())
-                && actual.getDirection() == savedHit.getDirection()
-                && actual.getLocation().distanceTo(savedHit.getLocation()) <= 0.35;
+                && actual.getDirection() == savedHit.getDirection();
     }
 
     private static boolean placementStillValid(Minecraft mc, BlockPos pos) {
