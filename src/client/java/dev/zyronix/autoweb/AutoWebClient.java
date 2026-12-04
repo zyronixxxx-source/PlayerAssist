@@ -10,26 +10,32 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 public final class AutoWebClient implements ClientModInitializer {
     private static KeyMapping menuKey;
     private static KeyMapping hitWebToggle;
     private static KeyMapping plateWebToggle;
+    private static KeyMapping triggerBotToggle;
 
     @Override
     public void onInitializeClient() {
         AutoWebConfig.load();
         MoleFightConfig.load();
+        TriggerBotConfig.load();
         AutoWebEngine.register();
         MoleFightEngine.register();
+        TriggerBotEngine.register();
         menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_F4, KeyMapping.Category.MISC));
         hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.toggle", InputConstants.Type.KEYSYM, AutoWebConfig.toggleKey, KeyMapping.Category.MISC));
         plateWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.toggle", InputConstants.Type.KEYSYM, MoleFightConfig.toggleKey, KeyMapping.Category.MISC));
+        triggerBotToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.triggerbot", InputConstants.Type.KEYSYM, TriggerBotConfig.toggleKey, KeyMapping.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.consumeClick()) client.gui.setScreen(client.gui.screen() instanceof HitWebScreen ? null : new HitWebScreen());
             while (hitWebToggle.consumeClick()) { AutoWebConfig.enabled = !AutoWebConfig.enabled; AutoWebConfig.save(); }
             while (plateWebToggle.consumeClick()) { MoleFightConfig.enabled = !MoleFightConfig.enabled; MoleFightConfig.save(); }
+            while (triggerBotToggle.consumeClick()) { TriggerBotConfig.enabled = !TriggerBotConfig.enabled; TriggerBotConfig.save(); }
         });
         System.out.println("[HitWeb] Loaded. F4 opens the module menu.");
     }
