@@ -55,7 +55,7 @@ public final class AutoWebEngine {
         if (!AutoWebConfig.enabled || mc.player == null || mc.level == null
                 || target == null || target == mc.player || !target.isAlive()
                 || !mc.player.getMainHandItem().is(net.minecraft.tags.ItemTags.SWORDS)) return;
-        if (phase != IDLE) return;
+        if (phase != IDLE || pending != null) return;
         if (mc.player.distanceTo(target) > AutoWebConfig.range) return;
         if (cobwebSlot(mc.player) < 0) return;
         if (AutoWebConfig.alreadyTrappedTargetProtection
