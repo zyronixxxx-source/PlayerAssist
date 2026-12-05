@@ -261,6 +261,7 @@ public final class AutoWebEngine {
                 support.getY() + 0.5 + face.getStepY() * 0.499,
                 support.getZ() + 0.5 + face.getStepZ() * 0.499);
         Vec3 eye = new Vec3(player.getX(), player.getEyeY(), player.getZ());
+        if (point.distanceToSqr(eye) > 20.25) return null;
         BlockHitResult visible = level.clip(new ClipContext(
                 eye, point, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         if (visible.getType() != HitResult.Type.BLOCK
