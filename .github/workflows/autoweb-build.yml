@@ -1,7 +1,10 @@
-name: Build Hit Web
+name: Build MOLEFIGHT 1.1.0
 on:
   push:
-    branches: [ "autoweb-standalone", "hitweb-molefight-combo", "molefight-modernized" ]
+    branches: [ "molefight-modernized" ]
+    paths:
+      - "MOLEFIGHT-1.1.0-source-audited.zip"
+      - ".github/workflows/autoweb-build.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack latest audited source
+        run: |
+          test -f MOLEFIGHT-1.1.0-source-audited.zip
+          unzip -o MOLEFIGHT-1.1.0-source-audited.zip -d .
+          test -f build.gradle
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,14 +30,14 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: HitWeb-Minecraft-26.2
+          name: MOLEFIGHT-1.1.0-Minecraft-26.2
           path: build/libs/*.jar
           if-no-files-found: error
       - name: Package complete source ZIP
-        run: zip -r MOLEFIGHT-1.1.0-source.zip . -x './.git/*' './.gradle/*' './build/*' './MOLEFIGHT-1.1.0-source.zip'
+        run: zip -r MOLEFIGHT-1.1.0-source-built.zip . -x './.git/*' './.gradle/*' './build/*' './MOLEFIGHT-1.1.0-source-audited.zip' './MOLEFIGHT-1.1.0-source-built.zip'
       - name: Upload source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MOLEFIGHT-Complete-Source
-          path: MOLEFIGHT-1.1.0-source.zip
+          name: MOLEFIGHT-1.1.0-Complete-Source
+          path: MOLEFIGHT-1.1.0-source-built.zip
           if-no-files-found: error
