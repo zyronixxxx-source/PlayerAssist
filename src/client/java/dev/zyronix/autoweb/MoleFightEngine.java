@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 public final class MoleFightEngine {
     private static Player pending;
     // 0 idle, 1 visibly aiming, 2 plate attempt, 3 wait plate confirmation,
-    // 4 web attempt, 5 wait web confirmation, 6 restore view
+    // 4 aim cobweb, 5 place cobweb, 6 confirm cobweb, 7 restore view
     private static int phase, delay, confirmTicks, plateSlot = -1, webSlot = -1, originalSlot = -1;
     private static BlockPos lockedPlatePos;
     private static float targetYaw, targetPitch, savedYaw, savedPitch;
@@ -128,10 +128,21 @@ public final class MoleFightEngine {
 
         BlockPos support = lockedPlatePos.below();
         Vec3 plateHit = Vec3.atCenterOf(support).add(0, 0.5, 0);
+        Vec3 eyePosition = new Vec3(p.getX(), p.getEyeY(), p.getZ());
+        if (plateHit.distanceToSqr(eyePosition) > 20.25) {
+            log("cancelled: pressure plate support is outside block interaction reach");
+            reset();
+            return;
+        }
         savedPlateHit = new BlockHitResult(plateHit, Direction.UP, support, false);
         Vec3 webHit = new Vec3(lockedPlatePos.getX() + 0.5, lockedPlatePos.getY() + 1.0,
                 lockedPlatePos.getZ() + 0.5);
         savedWebHit = new BlockHitResult(webHit, Direction.UP, lockedPlatePos, false);
+        if (webHit.distanceToSqr(eyePosition) > 20.25) {
+            log("cancelled: cobweb support is outside block interaction reach");
+            reset();
+            return;
+        }
 
         double dx = plateHit.x - p.getX(), dy = plateHit.y - p.getEyeY(), dz = plateHit.z - p.getZ();
         targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
