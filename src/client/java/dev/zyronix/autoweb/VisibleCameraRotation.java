@@ -19,12 +19,33 @@ public final class VisibleCameraRotation {
     private static float lastTargetYaw;
     private static float lastTargetPitch;
     private static boolean hasTarget;
+    private static String rotationOwner;
+
+    /** Acquire exclusive camera control so HitWeb and PlateWeb cannot fight. */
+    public static boolean acquire(String owner) {
+        if (owner == null || owner.isBlank()) return false;
+        if (rotationOwner == null || rotationOwner.equals(owner)) {
+            rotationOwner = owner;
+            return true;
+        }
+        return false;
+    }
+
+    public static void release(String owner) {
+        if (owner != null && owner.equals(rotationOwner)) {
+            rotationOwner = null;
+            yawVelocity = 0.0f;
+            pitchVelocity = 0.0f;
+            hasTarget = false;
+        }
+    }
 
     private VisibleCameraRotation() {}
 
-    public static boolean rotateToward(LocalPlayer player, float yaw, float pitch,
+    public static boolean rotateToward(String owner, LocalPlayer player, float yaw, float pitch,
                                        int speed, boolean smooth) {
-        if (player == null || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return false;
+        if (player == null || owner == null || !owner.equals(rotationOwner)
+                || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return false;
 
         yaw = wrapDegrees(yaw);
         pitch = clamp(pitch, -90.0f, 90.0f);
