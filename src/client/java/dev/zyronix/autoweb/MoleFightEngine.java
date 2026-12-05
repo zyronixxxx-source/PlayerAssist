@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.PressurePlateBlock;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -22,6 +23,7 @@ public final class MoleFightEngine {
     private static BlockPos lockedPlatePos;
     private static float targetYaw, targetPitch, savedYaw, savedPitch;
     private static BlockHitResult savedPlateHit, savedWebHit;
+    private static boolean viewCaptured;
 
     private MoleFightEngine() {}
     public static void register() { ClientTickEvents.END_CLIENT_TICK.register(MoleFightEngine::tick); }
@@ -29,7 +31,9 @@ public final class MoleFightEngine {
     public static void onPlayerHit(Player target) {
         Minecraft mc = Minecraft.getInstance();
         if (!MoleFightConfig.enabled || mc.player == null || mc.level == null || target == null
-                || target == mc.player || !target.isAlive()) return;
+                || target == mc.player || !target.isAlive()
+                || !mc.player.getMainHandItem().is(ItemTags.SWORDS)
+                || mc.player.distanceTo(target) > 4.5f) return;
         int ps = findPlate(mc.player), ws = findWeb(mc.player);
         if (ps < 0) { log("activation rejected: pressure plate missing from hotbar"); return; }
         if (ws < 0) { log("activation rejected: cobweb missing from hotbar"); return; }
@@ -57,22 +61,28 @@ public final class MoleFightEngine {
 
     private static void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) { reset(); return; }
-        if (phase == 6) { restoreView(mc); return; }
-        if (pending == null || mc.gui.screen() != null) return;
+        if (phase == 7) { restoreView(mc); return; }
+        if (!MoleFightConfig.enabled || mc.gui.screen() != null) {
+            if (pending != null || phase != 0) reset();
+            return;
+        }
+        if (pending == null) return;
         if (phase == 0) {
             if (delay > 0) { delay--; return; }
             prepare(mc);
         } else if (phase == 1) aim(mc);
         else if (phase == 2) placePlate(mc);
         else if (phase == 3) confirmPlate(mc);
-        else if (phase == 4) placeWeb(mc);
-        else if (phase == 5) confirmWeb(mc);
+        else if (phase == 4) aimWeb(mc);
+        else if (phase == 5) placeWeb(mc);
+        else if (phase == 6) confirmWeb(mc);
     }
 
     private static void prepare(Minecraft mc) {
         LocalPlayer p = mc.player;
         Player target = pending;
         if (target == null || !target.isAlive() || p.distanceTo(target) > 4.5) { reset(); return; }
+        if (!VisibleCameraRotation.acquire("plateweb")) return;
         plateSlot = findPlate(p);
         webSlot = findWeb(p);
         if (plateSlot < 0 || webSlot < 0) { reset(); return; }
@@ -118,6 +128,7 @@ public final class MoleFightEngine {
         savedYaw = p.getYRot();
         savedPitch = p.getXRot();
         originalSlot = p.getInventory().getSelectedSlot();
+        viewCaptured = true;
         log("placement position selected: " + lockedPlatePos);
         phase = 1;
     }
@@ -136,7 +147,7 @@ public final class MoleFightEngine {
         if (p == null || lockedPlatePos == null || pending == null || !pending.isAlive()) { reset(); return; }
         if (!validPlatePosition(mc, lockedPlatePos)) { log("cancelled: plate position changed"); reset(); return; }
         if (MoleFightConfig.visibleAim) {
-            if (!VisibleCameraRotation.rotateToward(p, targetYaw, targetPitch,
+            if (!VisibleCameraRotation.rotateToward("plateweb", p, targetYaw, targetPitch,
                     MoleFightConfig.rotationSpeed, MoleFightConfig.smoothRotation)) return;
         } else if (!VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)) {
             log("cancelled: visible aim disabled and camera not aligned"); reset(); return;
@@ -170,7 +181,11 @@ public final class MoleFightEngine {
 
     private static void confirmPlate(Minecraft mc) {
         if (mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock) {
-            log("pressure plate confirmed; switching to cobweb");
+            log("pressure plate confirmed; recalculating visible aim for cobweb");
+            Vec3 webTop = new Vec3(lockedPlatePos.getX() + 0.5,
+                    lockedPlatePos.getY() + 0.0625, lockedPlatePos.getZ() + 0.5);
+            savedWebHit = new BlockHitResult(webTop, Direction.UP, lockedPlatePos, false);
+            updateAim(mc.player, savedWebHit);
             phase = 4;
             return;
         }
@@ -178,6 +193,30 @@ public final class MoleFightEngine {
             log("pressure plate rejected/not confirmed; sequence stopped");
             reset();
         }
+    }
+
+    private static void aimWeb(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (p == null || pending == null || !pending.isAlive() || lockedPlatePos == null
+                || !(mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock)) {
+            log("cobweb aim cancelled: target or confirmed plate lost"); reset(); return;
+        }
+        BlockPos webSpace = lockedPlatePos.above();
+        if (!mc.level.getBlockState(webSpace).canBeReplaced()
+                || (MoleFightConfig.invalidPlacementProtection && !WebPlacementSafety.isReplaceableAndDry(mc.level, webSpace))
+                || (MoleFightConfig.waterDetection && WebPlacementSafety.isWet(mc.level, webSpace))) {
+            log("cobweb aim cancelled: destination is no longer valid"); reset(); return;
+        }
+        updateAim(p, savedWebHit);
+        if (MoleFightConfig.visibleAim) {
+            if (!VisibleCameraRotation.rotateToward("plateweb", p, targetYaw, targetPitch,
+                    MoleFightConfig.rotationSpeed, MoleFightConfig.smoothRotation)) return;
+        } else if (!VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)) {
+            log("cobweb aim cancelled: camera is not aligned"); reset(); return;
+        }
+        if (!VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)
+                || !crosshairMatches(mc, savedWebHit)) return;
+        phase = 5;
     }
 
     private static void placeWeb(Minecraft mc) {
@@ -208,11 +247,12 @@ public final class MoleFightEngine {
         if (WebPlacementSafety.isCobweb(mc.level, lockedPlatePos.above())) {
             log("cobweb confirmed");
             pending = null;
-            if (MoleFightConfig.restorePreviousView) phase = 6;
+            if (MoleFightConfig.restorePreviousView) phase = 7;
             else {
                 if (MoleFightConfig.restoreSlot && originalSlot >= 0)
                     mc.player.getInventory().setSelectedSlot(originalSlot);
-                reset();
+                viewCaptured = false;
+                clearState();
             }
             return;
         }
@@ -229,17 +269,51 @@ public final class MoleFightEngine {
                 && actual.getDirection() == expected.getDirection();
     }
 
+    private static void updateAim(LocalPlayer player, BlockHitResult hit) {
+        if (player == null || hit == null) return;
+        Vec3 point = hit.getLocation();
+        double dx = point.x - player.getX();
+        double dy = point.y - player.getEyeY();
+        double dz = point.z - player.getZ();
+        targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        targetPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+    }
+
     private static void restoreView(Minecraft mc) {
         LocalPlayer p = mc.player;
-        if (p == null) { reset(); return; }
+        if (p == null) { viewCaptured = false; clearState(); return; }
         if (MoleFightConfig.restoreSlot && originalSlot >= 0 && originalSlot < 9)
             p.getInventory().setSelectedSlot(originalSlot);
-        if (!VisibleCameraRotation.rotateToward(p, savedYaw, savedPitch, MoleFightConfig.rotationSpeed, true)) return;
-        reset();
+        if (viewCaptured && !VisibleCameraRotation.rotateToward("plateweb", p, savedYaw, savedPitch,
+                MoleFightConfig.rotationSpeed, true)) return;
+        viewCaptured = false;
+        clearState();
     }
 
     private static void log(String message) { System.out.println("[MOLEFIGHT][PlateWeb] " + message); }
+
+    /** Cancel safely: restore the user's slot/view before releasing camera ownership. */
     private static void reset() {
+        pending = null;
+        delay = 0;
+        confirmTicks = 0;
+        lockedPlatePos = null;
+        savedPlateHit = null;
+        savedWebHit = null;
+        plateSlot = -1;
+        webSlot = -1;
+        if (viewCaptured && MoleFightConfig.restorePreviousView && Minecraft.getInstance().player != null) {
+            phase = 7;
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && MoleFightConfig.restoreSlot && originalSlot >= 0 && originalSlot < 9)
+            player.getInventory().setSelectedSlot(originalSlot);
+        viewCaptured = false;
+        clearState();
+    }
+
+    private static void clearState() {
         pending = null;
         phase = 0;
         delay = 0;
@@ -250,5 +324,7 @@ public final class MoleFightEngine {
         plateSlot = -1;
         webSlot = -1;
         originalSlot = -1;
+        viewCaptured = false;
+        VisibleCameraRotation.release("plateweb");
     }
 }
