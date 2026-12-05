@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 public final class MoleFightConfig {
     public static boolean enabled = false;
     public static int toggleKey = 72;
-    public static int rotationSpeed = 18;
+    public static int rotationSpeed = 45;
     public static int predictionMs = 100;
     public static int placementDelay = 0;
     public static boolean restoreSlot = true;
@@ -34,7 +34,7 @@ public final class MoleFightConfig {
             p.load(in);
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "false"));
             toggleKey = clamp(parse(p, "toggleKey", "72"), -1, 348);
-            rotationSpeed = clamp(parse(p, "rotationSpeed", "18"), 1, 180);
+            rotationSpeed = clamp(parse(p, "rotationSpeed", "45"), 1, 45);
             predictionMs = clamp(parse(p, "predictionMs", "100"), 0, 500);
             placementDelay = clamp(parse(p, "placementDelay", "0"), 0, 5);
             restoreSlot = Boolean.parseBoolean(p.getProperty("restoreSlot", "true"));
