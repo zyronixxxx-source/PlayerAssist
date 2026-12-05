@@ -1,7 +1,7 @@
 name: Build Hit Web
 on:
   push:
-    branches: [ "autoweb-standalone", "hitweb-molefight-combo" ]
+    branches: [ "autoweb-standalone", "hitweb-molefight-combo", "molefight-modernized" ]
   workflow_dispatch:
 permissions:
   contents: read
