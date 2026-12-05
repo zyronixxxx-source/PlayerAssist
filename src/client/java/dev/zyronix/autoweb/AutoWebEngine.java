@@ -62,9 +62,11 @@ public final class AutoWebEngine {
                 && WebPlacementSafety.targetAlreadyTrapped(mc.level, target)) return;
 
         pending = target;
-        waitTicks = AutoWebConfig.delayTicks;
+        // Combat HitWeb must start in the very first client tick after the hit.
+        // Never spend the opponent's escape window on a configurable placement delay.
+        waitTicks = 0;
         phase = IDLE;
-        log("target acquired");
+        log("target acquired; zero-delay combat placement armed");
     }
 
     private static int cobwebSlot(Player player) {
@@ -342,8 +344,10 @@ public final class AutoWebEngine {
 
         updateAim(player, plannedHit);
         if (AutoWebConfig.visibleAim) {
+            // Use the controller's maximum bounded turn rate during the post-hit
+            // window so placement normally completes before the next sword swing.
             if (!VisibleCameraRotation.rotateToward("hitweb", player, targetYaw, targetPitch,
-                    AutoWebConfig.rotationSpeed, AutoWebConfig.smoothRotation)) return;
+                    45, true)) return;
         } else if (!VisibleCameraRotation.aligned(player, targetYaw, targetPitch, 1.5f)) {
             finish(mc, "cancelled: camera is not aligned");
             return;
