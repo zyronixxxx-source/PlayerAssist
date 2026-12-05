@@ -50,11 +50,11 @@ public final class MoleFightScreen extends Screen {
     private void dashboard(GuiGraphicsExtractor g){
         g.text(font,"Combat modules",x(),top()+18,WHITE,true);
         g.text(font,"Right-click a card or press CONFIG to edit its settings.",x(),top()+35,MUTED,false);
-        String[] ids={"trigger","shield","plate","web"};
-        String[] names={"TRIGGERBOT","SHIELD BREAKER","AUTO PLATE WEB","AUTO HITWEB"};
-        String[] desc={"Hybrid critical and combo timing","Shield detection and axe switching","Pressure plate + cobweb sequence","Smart HeadWeb / FeetWeb placement"};
+        String[] ids={"web","plate"};
+        String[] names={"AUTO HITWEB","AUTO PLATE WEB"};
+        String[] desc={"Smart HeadWeb / FeetWeb placement","Pressure plate confirmed, then cobweb"};
         int gap=9,cw=(w()-gap)/2,ch=Math.max(72,Math.min(100,(bottom()-top()-100)/2)),y0=top()+52;
-        for(int i=0;i<4;i++){
+        for(int i=0;i<2;i++){
             int xx=x()+(i%2)*(cw+gap), yy=y0+(i/2)*(ch+10); boolean on=enabled(ids[i]);
             g.fill(xx,yy,xx+cw,yy+ch,CARD); g.fill(xx,yy,xx+cw,yy+2,on?PURPLE:LINE);
             g.text(font,names[i],xx+11,yy+13,WHITE,true);
@@ -223,8 +223,8 @@ public final class MoleFightScreen extends Screen {
             if(my>=top()+120&&my<top()+155){page="settings";module="";return true;}
         }
         if(page.equals("dashboard")){
-            String[] ids={"trigger","shield","plate","web"};int gap=9,cw=(w()-gap)/2,ch=Math.max(72,Math.min(100,(bottom()-top()-100)/2)),y0=top()+52;
-            for(int i=0;i<4;i++){int xx=x()+(i%2)*(cw+gap),yy=y0+(i/2)*(ch+10);
+            String[] ids={"web","plate"};int gap=9,cw=(w()-gap)/2,ch=Math.max(72,Math.min(100,(bottom()-top()-100)/2)),y0=top()+52;
+            for(int i=0;i<2;i++){int xx=x()+(i%2)*(cw+gap),yy=y0+(i/2)*(ch+10);
                 if(mx>=xx&&mx<=xx+cw&&my>=yy&&my<=yy+ch){
                     module=ids[i];
                     if(b==1&&my>=yy+43&&my<=yy+64){capture=module;return true;}
