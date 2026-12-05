@@ -9,7 +9,7 @@ import java.util.Properties;
 import net.minecraft.client.Minecraft;
 
 public final class MoleFightConfig {
-    public static boolean enabled = true;
+    public static boolean enabled = false;
     public static int toggleKey = 72;
     public static int rotationSpeed = 18;
     public static int predictionMs = 100;
@@ -32,7 +32,7 @@ public final class MoleFightConfig {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
-            enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
+            enabled = Boolean.parseBoolean(p.getProperty("enabled", "false"));
             toggleKey = clamp(parse(p, "toggleKey", "72"), -1, 348);
             rotationSpeed = clamp(parse(p, "rotationSpeed", "18"), 1, 180);
             predictionMs = clamp(parse(p, "predictionMs", "100"), 0, 500);
