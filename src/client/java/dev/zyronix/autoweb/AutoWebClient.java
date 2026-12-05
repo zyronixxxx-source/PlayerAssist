@@ -36,8 +36,8 @@ public final class AutoWebClient implements ClientModInitializer {
         ShieldBreakerConfig.load();
         AutoWebEngine.register();
         MoleFightEngine.register();
-        TriggerBotEngine.register();
-        ShieldBreakerEngine.register();
+        // Legacy TriggerBot and ShieldBreaker classes remain in source for compatibility,
+        // but MOLEFIGHT's active client now exposes only the two web modules.
         menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_F4, KeyMapping.Category.MISC));
         hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hitweb.toggle", InputConstants.Type.KEYSYM, AutoWebConfig.toggleKey, KeyMapping.Category.MISC));
         plateWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.molefight.toggle", InputConstants.Type.KEYSYM, MoleFightConfig.toggleKey, KeyMapping.Category.MISC));
