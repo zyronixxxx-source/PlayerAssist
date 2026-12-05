@@ -147,8 +147,8 @@ public final class AutoWebEngine {
             return;
         }
 
-        player.getInventory().setSelectedSlot(webSlot);
-        if (player.getInventory().getSelectedSlot() != webSlot
+        if (!HotbarLeaseManager.acquire(player, "hitweb", webSlot, 0)
+                || !HotbarLeaseManager.ownsAndReady(player, "hitweb", webSlot)
                 || !player.getMainHandItem().is(Items.COBWEB)) {
             finish(mc, "cancelled: cobweb slot selection failed");
             return;
@@ -337,7 +337,7 @@ public final class AutoWebEngine {
             return;
         }
 
-        if (player.getInventory().getSelectedSlot() != webSlot
+        if (!HotbarLeaseManager.ownsAndReady(player, "hitweb", webSlot)
                 || !player.getMainHandItem().is(Items.COBWEB)) {
             finish(mc, "cancelled: selected item changed");
             return;
@@ -436,9 +436,7 @@ public final class AutoWebEngine {
             return;
         }
 
-        if (oldSlot >= 0 && oldSlot < 9) {
-            player.getInventory().setSelectedSlot(oldSlot);
-        }
+        HotbarLeaseManager.release("hitweb", true);
         if (viewCaptured && AutoWebConfig.restorePreviousView) {
             phase = RESTORING;
         } else {
@@ -455,9 +453,6 @@ public final class AutoWebEngine {
             resetWithoutPlayer();
             return;
         }
-        if (oldSlot >= 0 && oldSlot < 9) {
-            player.getInventory().setSelectedSlot(oldSlot);
-        }
         if (!viewCaptured || !VisibleCameraRotation.rotateToward(
                 "hitweb", player, oldYaw, oldPitch, AutoWebConfig.rotationSpeed, true)) return;
 
@@ -468,6 +463,7 @@ public final class AutoWebEngine {
     }
 
     private static void resetWithoutPlayer() {
+        HotbarLeaseManager.release("hitweb", false);
         VisibleCameraRotation.release("hitweb");
         pending = null;
         phase = IDLE;

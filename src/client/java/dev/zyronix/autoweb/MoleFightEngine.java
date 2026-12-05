@@ -151,6 +151,11 @@ public final class MoleFightEngine {
         savedPitch = p.getXRot();
         originalSlot = p.getInventory().getSelectedSlot();
         viewCaptured = true;
+        if (!HotbarLeaseManager.acquire(p, "plateweb", plateSlot, 0)) {
+            log("cancelled: hotbar is owned by another placement sequence");
+            reset();
+            return;
+        }
         log("placement position selected: " + lockedPlatePos);
         phase = 1;
     }
@@ -196,8 +201,8 @@ public final class MoleFightEngine {
             log("pressure plate placement cancelled: crosshair no longer aligned"); reset(); return;
         }
 
-        p.getInventory().setSelectedSlot(plateSlot);
-        if (p.getInventory().getSelectedSlot() != plateSlot || !isPressurePlateSlot(p, plateSlot)) {
+        if (!HotbarLeaseManager.ownsAndReady(p, "plateweb", plateSlot)
+                || !isPressurePlateSlot(p, plateSlot)) {
             log("pressure plate slot selection failed"); reset(); return;
         }
         log("pressure plate placement attempted");
@@ -242,6 +247,12 @@ public final class MoleFightEngine {
                 || (MoleFightConfig.waterDetection && WebPlacementSafety.isWet(mc.level, webSpace))) {
             log("cobweb aim cancelled: destination is no longer valid"); reset(); return;
         }
+        if (!HotbarLeaseManager.select(p, "plateweb", webSlot, 0)
+                || !HotbarLeaseManager.ownsAndReady(p, "plateweb", webSlot)) {
+            log("cobweb aim cancelled: hotbar lease lost");
+            reset();
+            return;
+        }
         updateAim(p, savedWebHit);
         if (MoleFightConfig.visibleAim) {
             if (!VisibleCameraRotation.rotateToward("plateweb", p, targetYaw, targetPitch,
@@ -270,8 +281,8 @@ public final class MoleFightEngine {
                 || (MoleFightConfig.existingCobwebDetection && WebPlacementSafety.isCobweb(mc.level, webSpace))) {
             log("cobweb placement rejected: target position invalid"); reset(); return;
         }
-        p.getInventory().setSelectedSlot(webSlot);
-        if (p.getInventory().getSelectedSlot() != webSlot || !isCobwebSlot(p, webSlot)
+        if (!HotbarLeaseManager.ownsAndReady(p, "plateweb", webSlot)
+                || !isCobwebSlot(p, webSlot)
                 || !VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)
                 || !crosshairMatches(mc, savedWebHit)) {
             log("cobweb placement cancelled: slot or actual crosshair not valid"); reset(); return;
@@ -292,8 +303,6 @@ public final class MoleFightEngine {
             pending = null;
             if (MoleFightConfig.restorePreviousView) phase = 7;
             else {
-                if (MoleFightConfig.restoreSlot && originalSlot >= 0)
-                    mc.player.getInventory().setSelectedSlot(originalSlot);
                 viewCaptured = false;
                 clearState();
             }
@@ -351,8 +360,6 @@ public final class MoleFightEngine {
     private static void restoreView(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null) { viewCaptured = false; clearState(); return; }
-        if (MoleFightConfig.restoreSlot && originalSlot >= 0 && originalSlot < 9)
-            p.getInventory().setSelectedSlot(originalSlot);
         if (viewCaptured && !VisibleCameraRotation.rotateToward("plateweb", p, savedYaw, savedPitch,
                 MoleFightConfig.rotationSpeed, true)) return;
         viewCaptured = false;
@@ -375,9 +382,6 @@ public final class MoleFightEngine {
             phase = 7;
             return;
         }
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && MoleFightConfig.restoreSlot && originalSlot >= 0 && originalSlot < 9)
-            player.getInventory().setSelectedSlot(originalSlot);
         viewCaptured = false;
         clearState();
     }
@@ -394,6 +398,7 @@ public final class MoleFightEngine {
         webSlot = -1;
         originalSlot = -1;
         viewCaptured = false;
+        HotbarLeaseManager.release("plateweb", MoleFightConfig.restoreSlot);
         VisibleCameraRotation.release("plateweb");
     }
 }
