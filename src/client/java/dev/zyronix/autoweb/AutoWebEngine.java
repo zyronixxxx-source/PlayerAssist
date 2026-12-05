@@ -166,7 +166,7 @@ public final class AutoWebEngine {
         BlockPos head = BlockPos.containing(
                 target.getX(), target.getBoundingBox().maxY - 0.05, target.getZ());
 
-        Candidate candidate = chooseCandidate(mc.level, feet, head);
+        Candidate candidate = chooseCandidate(mc.level, mc.player, feet, head);
         if (candidate == null) return false;
 
         plannedFeetCell = feet;
@@ -178,41 +178,51 @@ public final class AutoWebEngine {
         return true;
     }
 
-    private static Candidate chooseCandidate(Level level, BlockPos feet, BlockPos head) {
+    private static Candidate chooseCandidate(Level level, LocalPlayer player, BlockPos feet, BlockPos head) {
         Candidate candidate = null;
         BlockPos base = feet;
 
         if (AutoWebConfig.smartWebPlacement) {
             if (AutoWebConfig.headWebPriority && AutoWebConfig.headWebDetection) {
-                candidate = findCandidate(level, head);
+                candidate = findCandidate(level, player, head);
                 if (candidate != null) base = head;
             }
             if (candidate == null && AutoWebConfig.feetWebFallback) {
-                candidate = findCandidate(level, feet);
+                candidate = findCandidate(level, player, feet);
                 if (candidate != null) base = feet;
             }
         } else {
             base = AutoWebConfig.placement == AutoWebConfig.Placement.HEAD ? head : feet;
-            candidate = findCandidate(level, base);
+            candidate = findCandidate(level, player, base);
         }
 
         if (candidate == null && AutoWebConfig.alternativePositionSearch) {
             for (Direction direction : HORIZONTAL) {
-                candidate = findCandidate(level, base.relative(direction));
-                if (candidate != null) break;
+                Candidate option = findCandidate(level, player, base.relative(direction));
+                if (option != null && (candidate == null
+                        || candidateScore(player, option) < candidateScore(player, candidate))) {
+                    candidate = option;
+                }
             }
         }
         return candidate;
     }
 
-    private static Candidate findCandidate(Level level, BlockPos placement) {
+    /**
+     * Pick the support face closest to the player's current viewing direction.
+     * The previous fixed NORTH/SOUTH/EAST/WEST first-match search could choose
+     * a wall on the far side of the target, making the camera turn away from
+     * the placement the player was trying to make.
+     */
+    private static Candidate findCandidate(Level level, LocalPlayer player, BlockPos placement) {
         if (!isReplaceablePlacement(level, placement)) return null;
 
+        Candidate best = null;
         BlockPos below = placement.below();
         if (level.getBlockState(below).isSolid()) {
             Vec3 hit = new Vec3(placement.getX() + 0.5, placement.getY(),
                     placement.getZ() + 0.5);
-            return new Candidate(placement,
+            best = new Candidate(placement,
                     new BlockHitResult(hit, Direction.UP, below, false));
         }
 
@@ -226,11 +236,37 @@ public final class AutoWebEngine {
                         support.getX() + 0.5 + face.getStepX() * 0.5,
                         support.getY() + 0.5,
                         support.getZ() + 0.5 + face.getStepZ() * 0.5);
-                return new Candidate(placement,
+                Candidate option = new Candidate(placement,
                         new BlockHitResult(hit, face, support, false));
+                if (best == null || candidateScore(player, option) < candidateScore(player, best)) {
+                    best = option;
+                }
             }
         }
-        return null;
+        return best;
+    }
+
+    private static double candidateScore(LocalPlayer player, Candidate candidate) {
+        Vec3 point = candidate.supportHit().getLocation();
+        double dx = point.x - player.getX();
+        double dy = point.y - player.getEyeY();
+        double dz = point.z - player.getZ();
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float pitch = (float) -Math.toDegrees(
+                Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        double yawError = wrapDegrees(yaw - player.getYRot());
+        double pitchError = pitch - player.getXRot();
+        // Prefer the face already in front of the player; distance is only a
+        // small tie-breaker so a slightly closer face cannot win from behind.
+        return yawError * yawError + pitchError * pitchError
+                + Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.05;
+    }
+
+    private static float wrapDegrees(float angle) {
+        angle %= 360.0f;
+        if (angle >= 180.0f) angle -= 360.0f;
+        if (angle < -180.0f) angle += 360.0f;
+        return angle;
     }
 
     private static boolean isReplaceablePlacement(Level level, BlockPos pos) {
