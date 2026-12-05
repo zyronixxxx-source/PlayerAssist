@@ -58,6 +58,15 @@ public final class MoleFightEngine {
         for (int i = 0; i < 9; i++) if (p.getInventory().getItem(i).is(Items.COBWEB)) return i;
         return -1;
     }
+    private static boolean isCobwebSlot(LocalPlayer p, int slot) {
+        return slot >= 0 && slot < 9 && p.getInventory().getItem(slot).is(Items.COBWEB);
+    }
+    private static boolean isPressurePlateSlot(LocalPlayer p, int slot) {
+        if (slot < 0 || slot >= 9) return false;
+        var item = p.getInventory().getItem(slot);
+        return item.getItem() instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof PressurePlateBlock;
+    }
 
     private static void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) { reset(); return; }
@@ -161,8 +170,9 @@ public final class MoleFightEngine {
 
     private static void placePlate(Minecraft mc) {
         LocalPlayer p = mc.player;
-        if (p == null || savedPlateHit == null || findPlate(p) < 0 || !validPlatePosition(mc, lockedPlatePos)) {
-            log("pressure plate placement rejected: preconditions failed"); reset(); return;
+        if (p == null || savedPlateHit == null || !isPressurePlateSlot(p, plateSlot)
+                || !validPlatePosition(mc, lockedPlatePos)) {
+            log("pressure plate placement rejected: preconditions failed or hotbar item changed"); reset(); return;
         }
         if (pending != null && MoleFightConfig.alreadyTrappedTargetProtection
                 && WebPlacementSafety.targetAlreadyTrapped(mc.level, pending)) { reset(); return; }
@@ -172,7 +182,9 @@ public final class MoleFightEngine {
         }
 
         p.getInventory().setSelectedSlot(plateSlot);
-        if (p.getInventory().getSelectedSlot() != plateSlot) { log("pressure plate slot selection failed"); reset(); return; }
+        if (p.getInventory().getSelectedSlot() != plateSlot || !isPressurePlateSlot(p, plateSlot)) {
+            log("pressure plate slot selection failed"); reset(); return;
+        }
         log("pressure plate placement attempted");
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, (BlockHitResult) mc.hitResult);
         confirmTicks = 0;
@@ -221,7 +233,9 @@ public final class MoleFightEngine {
 
     private static void placeWeb(Minecraft mc) {
         LocalPlayer p = mc.player;
-        if (p == null || savedWebHit == null || findWeb(p) < 0) { log("cobweb missing; sequence stopped"); reset(); return; }
+        if (p == null || savedWebHit == null || !isCobwebSlot(p, webSlot)) {
+            log("cobweb missing or hotbar item changed; sequence stopped"); reset(); return;
+        }
         BlockPos webSpace = lockedPlatePos.above();
         if (!(mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock)) {
             log("cobweb cancelled: pressure plate confirmation lost"); reset(); return;
@@ -233,7 +247,8 @@ public final class MoleFightEngine {
             log("cobweb placement rejected: target position invalid"); reset(); return;
         }
         p.getInventory().setSelectedSlot(webSlot);
-        if (p.getInventory().getSelectedSlot() != webSlot || !VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)
+        if (p.getInventory().getSelectedSlot() != webSlot || !isCobwebSlot(p, webSlot)
+                || !VisibleCameraRotation.aligned(p, targetYaw, targetPitch, 1.5f)
                 || !crosshairMatches(mc, savedWebHit)) {
             log("cobweb placement cancelled: slot or actual crosshair not valid"); reset(); return;
         }
