@@ -100,7 +100,7 @@ public final class MoleFightScreen extends Screen {
         g.fill(x()+78,bottom()-22,x()+148,bottom()-4,0xFF292D38); center(g,"BACK",x()+113,bottom()-18,WHITE);
     }
     private static String[] opts(String m){return switch(m){
-        case "web"->new String[]{"placement","delayTicks","range","visibleAim","rotationSpeed","smoothRotation","restorePreviousView","smartWebPlacement","headWebPriority","feetWebFallback","headWebDetection","wallAwarePlacement","waterDetection","invalidPlacementProtection","alternativePositionSearch","existingCobwebDetection","alreadyTrappedTargetProtection"};
+        case "web"->new String[]{"placement","range","visibleAim","rotationSpeed","smoothRotation","restorePreviousView","smartWebPlacement","headWebPriority","feetWebFallback","headWebDetection","wallAwarePlacement","waterDetection","invalidPlacementProtection","alternativePositionSearch","existingCobwebDetection","alreadyTrappedTargetProtection"};
         case "plate"->new String[]{"visibleAim","rotationSpeed","predictionMs","placementDelay","restoreSlot","smoothRotation","restorePreviousView","waterDetection","invalidPlacementProtection","alternativePositionSearch","existingCobwebDetection","alreadyTrappedTargetProtection"};
         case "trigger"->new String[]{"mode","criticalPriority","comboOptimization","autoJump","targetPlayersOnly","range","attackCooldownPercent","criticalCooldownPercent","pauseWhileEating","pauseWhileDrinking","pauseWhileUsingShield","pauseWhileChargingWeapons","pauseDuringItemUse"};
         default->new String[]{"instantDetection","flickDetection","autoAxeSwitch","visibleSlotSwitching","autoAttack","targetRange","sensitivity","delayMs","diagnostics","restorePreviousWeapon","breakConfirmation","notifications","lastDetectionMs","lastAxeSelectionMs","lastEligibilityMs","lastAttackExecutionMs","lastConfirmationMs","lastDelayReason"};
@@ -166,14 +166,14 @@ public final class MoleFightScreen extends Screen {
     private static String title(String m){return switch(m){case "web"->"AUTO HITWEB";case "plate"->"AUTO PLATE WEB";case "trigger"->"TRIGGERBOT";default->"SHIELD BREAKER";};}
     private static String desc(String m){return switch(m){case "web"->"Attack-triggered cobweb placement";case "plate"->"Pressure plate followed by cobweb";case "trigger"->"Hybrid critical and combo timing";default->"Detect shield use and switch to axe";};}
     private static String keyName(String m){int k=switch(m){case "web"->AutoWebConfig.toggleKey;case "plate"->MoleFightConfig.toggleKey;case "trigger"->TriggerBotConfig.toggleKey;default->ShieldBreakerConfig.toggleKey;};return k<0?"UNBOUND":InputConstants.Type.KEYSYM.getOrCreate(k).getDisplayName().getString();}
-    private void toggle(){switch(module){case "web"->{AutoWebConfig.enabled=!AutoWebConfig.enabled;AutoWebConfig.save();}case "plate"->{MoleFightConfig.enabled=!MoleFightConfig.enabled;MoleFightConfig.save();}case "trigger"->{TriggerBotConfig.enabled=!TriggerBotConfig.enabled;TriggerBotConfig.save();}default->{ShieldBreakerConfig.enabled=!ShieldBreakerConfig.enabled;ShieldBreakerConfig.save();}}}
+    private void toggle(){switch(module){case "web"->AutoWebClient.setHitWebEnabled(!AutoWebConfig.enabled);case "plate"->AutoWebClient.setPlateWebEnabled(!MoleFightConfig.enabled);case "trigger"->{TriggerBotConfig.enabled=!TriggerBotConfig.enabled;TriggerBotConfig.save();}default->{ShieldBreakerConfig.enabled=!ShieldBreakerConfig.enabled;ShieldBreakerConfig.save();}}}
     private void save(){switch(module){case "web"->AutoWebConfig.save();case "plate"->MoleFightConfig.save();case "trigger"->TriggerBotConfig.save();default->ShieldBreakerConfig.save();}}
     private void change(String k){switch(k){
         case "placement"->AutoWebConfig.placement=AutoWebConfig.placement==AutoWebConfig.Placement.FEET?AutoWebConfig.Placement.HEAD:AutoWebConfig.Placement.FEET;
-        case "delayTicks"->AutoWebConfig.delayTicks=(AutoWebConfig.delayTicks+1)%4;
+        
         case "range"->{if(module.equals("web"))AutoWebConfig.range=AutoWebConfig.range>=6?2:AutoWebConfig.range+1;else TriggerBotConfig.range=TriggerBotConfig.range>=6?2:TriggerBotConfig.range+0.5f;}
         case "visibleAim"->{if(module.equals("web"))AutoWebConfig.visibleAim=!AutoWebConfig.visibleAim;else MoleFightConfig.visibleAim=!MoleFightConfig.visibleAim;}
-        case "rotationSpeed"->{if(module.equals("web"))AutoWebConfig.rotationSpeed=AutoWebConfig.rotationSpeed>=60?5:AutoWebConfig.rotationSpeed+5;else MoleFightConfig.rotationSpeed=MoleFightConfig.rotationSpeed>=60?5:MoleFightConfig.rotationSpeed+5;}
+        case "rotationSpeed"->{if(module.equals("web"))AutoWebConfig.rotationSpeed=AutoWebConfig.rotationSpeed>=45?5:Math.min(45,AutoWebConfig.rotationSpeed+5);else MoleFightConfig.rotationSpeed=MoleFightConfig.rotationSpeed>=45?5:Math.min(45,MoleFightConfig.rotationSpeed+5);}
         case "smoothRotation"->{if(module.equals("web"))AutoWebConfig.smoothRotation=!AutoWebConfig.smoothRotation;else MoleFightConfig.smoothRotation=!MoleFightConfig.smoothRotation;}
         case "restorePreviousView"->{if(module.equals("web"))AutoWebConfig.restorePreviousView=!AutoWebConfig.restorePreviousView;else MoleFightConfig.restorePreviousView=!MoleFightConfig.restorePreviousView;}
         case "smartWebPlacement"->AutoWebConfig.smartWebPlacement=!AutoWebConfig.smartWebPlacement;
@@ -209,8 +209,8 @@ public final class MoleFightScreen extends Screen {
         case "diagnostics"->ShieldBreakerConfig.diagnostics=!ShieldBreakerConfig.diagnostics;
     }save();}
     private void reset(){switch(module){
-        case "web"->{AutoWebConfig.enabled=true;AutoWebConfig.toggleKey=71;AutoWebConfig.placement=AutoWebConfig.Placement.FEET;AutoWebConfig.visibleAim=true;AutoWebConfig.rotationSpeed=18;AutoWebConfig.smoothRotation=true;AutoWebConfig.restorePreviousView=true;AutoWebConfig.delayTicks=0;AutoWebConfig.range=4;AutoWebConfig.smartWebPlacement=true;AutoWebConfig.headWebPriority=true;AutoWebConfig.feetWebFallback=true;AutoWebConfig.headWebDetection=true;AutoWebConfig.wallAwarePlacement=true;AutoWebConfig.waterDetection=true;AutoWebConfig.invalidPlacementProtection=true;AutoWebConfig.alternativePositionSearch=false;AutoWebConfig.existingCobwebDetection=true;AutoWebConfig.alreadyTrappedTargetProtection=true;}
-        case "plate"->{MoleFightConfig.enabled=true;MoleFightConfig.toggleKey=72;MoleFightConfig.rotationSpeed=18;MoleFightConfig.predictionMs=100;MoleFightConfig.placementDelay=0;MoleFightConfig.restoreSlot=true;MoleFightConfig.visibleAim=true;MoleFightConfig.smoothRotation=true;MoleFightConfig.restorePreviousView=true;MoleFightConfig.waterDetection=true;MoleFightConfig.invalidPlacementProtection=true;MoleFightConfig.alternativePositionSearch=false;MoleFightConfig.existingCobwebDetection=true;MoleFightConfig.alreadyTrappedTargetProtection=true;}
+        case "web"->{AutoWebConfig.enabled=true;AutoWebConfig.toggleKey=71;AutoWebConfig.placement=AutoWebConfig.Placement.FEET;AutoWebConfig.visibleAim=true;AutoWebConfig.rotationSpeed=45;AutoWebConfig.smoothRotation=true;AutoWebConfig.restorePreviousView=true;AutoWebConfig.delayTicks=0;AutoWebConfig.range=4;AutoWebConfig.smartWebPlacement=true;AutoWebConfig.headWebPriority=true;AutoWebConfig.feetWebFallback=true;AutoWebConfig.headWebDetection=true;AutoWebConfig.wallAwarePlacement=true;AutoWebConfig.waterDetection=true;AutoWebConfig.invalidPlacementProtection=true;AutoWebConfig.alternativePositionSearch=false;AutoWebConfig.existingCobwebDetection=true;AutoWebConfig.alreadyTrappedTargetProtection=true;}
+        case "plate"->{MoleFightConfig.enabled=true;MoleFightConfig.toggleKey=72;MoleFightConfig.rotationSpeed=45;MoleFightConfig.predictionMs=100;MoleFightConfig.placementDelay=0;MoleFightConfig.restoreSlot=true;MoleFightConfig.visibleAim=true;MoleFightConfig.smoothRotation=true;MoleFightConfig.restorePreviousView=true;MoleFightConfig.waterDetection=true;MoleFightConfig.invalidPlacementProtection=true;MoleFightConfig.alternativePositionSearch=false;MoleFightConfig.existingCobwebDetection=true;MoleFightConfig.alreadyTrappedTargetProtection=true;}
         case "trigger"->{TriggerBotConfig.enabled=false;TriggerBotConfig.toggleKey=82;TriggerBotConfig.mode=TriggerBotConfig.Mode.HYBRID;TriggerBotConfig.criticalPriority=true;TriggerBotConfig.comboOptimization=true;TriggerBotConfig.autoJump=false;TriggerBotConfig.targetPlayersOnly=true;TriggerBotConfig.range=3.5f;TriggerBotConfig.attackCooldownPercent=100;TriggerBotConfig.criticalCooldownPercent=100;TriggerBotConfig.pauseWhileEating=true;TriggerBotConfig.pauseWhileDrinking=true;TriggerBotConfig.pauseWhileUsingShield=true;TriggerBotConfig.pauseWhileChargingWeapons=true;TriggerBotConfig.pauseDuringItemUse=true;}
         default->{ShieldBreakerConfig.enabled=false;ShieldBreakerConfig.toggleKey=66;ShieldBreakerConfig.instantDetection=true;ShieldBreakerConfig.flickDetection=true;ShieldBreakerConfig.autoAxeSwitch=true;ShieldBreakerConfig.visibleSlotSwitching=true;ShieldBreakerConfig.autoAttack=true;ShieldBreakerConfig.targetRange=4.5f;ShieldBreakerConfig.sensitivity=5;ShieldBreakerConfig.delayMs=0;ShieldBreakerConfig.diagnostics=false;ShieldBreakerConfig.restorePreviousWeapon=true;ShieldBreakerConfig.breakConfirmation=true;ShieldBreakerConfig.notifications=true;}
     }save();AutoWebClient.syncKeyMappings();scroll=0;}
@@ -244,10 +244,8 @@ public final class MoleFightScreen extends Screen {
     @Override public boolean mouseScrolled(double mx,double my,double h,double v){if(page.equals("config"))scroll=Math.max(0,Math.min(Math.max(0,opts(module).length-1),scroll+(v<0?2:-2)));return true;}
     private static boolean keyInUse(int key,String owner) {
         if(key==InputConstants.KEY_F4)return true;
-        if(!owner.equals("web")&&AutoWebConfig.toggleKey==key)return true;
-        if(!owner.equals("plate")&&MoleFightConfig.toggleKey==key)return true;
-        if(!owner.equals("trigger")&&TriggerBotConfig.toggleKey==key)return true;
-        return !owner.equals("shield")&&ShieldBreakerConfig.toggleKey==key;
+        return (!owner.equals("web")&&AutoWebConfig.toggleKey==key)
+                ||(!owner.equals("plate")&&MoleFightConfig.toggleKey==key);
     }
     @Override public boolean keyPressed(KeyEvent e){
         if(capture!=null){
@@ -258,8 +256,7 @@ public final class MoleFightScreen extends Screen {
             switch(capture){
                 case "web"->{AutoWebConfig.toggleKey=k;AutoWebConfig.save();}
                 case "plate"->{MoleFightConfig.toggleKey=k;MoleFightConfig.save();}
-                case "trigger"->{TriggerBotConfig.toggleKey=k;TriggerBotConfig.save();}
-                default->{ShieldBreakerConfig.toggleKey=k;ShieldBreakerConfig.save();}
+                default->{}
             }
             AutoWebClient.syncKeyMappings();capture=null;return true;
         }
