@@ -11,6 +11,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.PressurePlateBlock;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -189,7 +190,11 @@ public final class MoleFightEngine {
             log("pressure plate slot selection failed"); reset(); return;
         }
         log("pressure plate placement attempted");
-        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, (BlockHitResult) mc.hitResult);
+        BlockHitResult actualHit = aimedBlockHit(mc);
+        if (!matchesCrosshair(actualHit, savedPlateHit)) {
+            log("pressure plate placement cancelled: camera ray no longer hits planned face"); reset(); return;
+        }
+        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, actualHit);
         confirmTicks = 0;
         phase = 3;
     }
@@ -261,7 +266,11 @@ public final class MoleFightEngine {
             log("cobweb placement cancelled: slot or actual crosshair not valid"); reset(); return;
         }
         log("cobweb placement attempted");
-        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, (BlockHitResult) mc.hitResult);
+        BlockHitResult actualHit = aimedBlockHit(mc);
+        if (!matchesCrosshair(actualHit, savedWebHit)) {
+            log("cobweb placement cancelled: camera ray no longer hits planned face"); reset(); return;
+        }
+        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, actualHit);
         confirmTicks = 0;
         phase = 6;
     }
@@ -293,11 +302,29 @@ public final class MoleFightEngine {
         return dx * dx + dz * dz <= 1.75 * 1.75 && Math.abs(dy) <= 1.25;
     }
 
-    private static boolean crosshairMatches(Minecraft mc, BlockHitResult expected) {
-        if (expected == null || !(mc.hitResult instanceof BlockHitResult actual)
-                || actual.getType() != HitResult.Type.BLOCK) return false;
-        return actual.getBlockPos().equals(expected.getBlockPos())
+    /**
+     * Raycast the actual camera direction against block outlines only.
+     * Entity hitboxes are intentionally excluded: the opponent often covers
+     * the exact block beneath them, but must not make that support face unusable.
+     */
+    private static BlockHitResult aimedBlockHit(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (p == null || mc.level == null) return null;
+        Vec3 eye = new Vec3(p.getX(), p.getEyeY(), p.getZ());
+        Vec3 end = eye.add(p.getViewVector(1.0f).scale(6.0));
+        BlockHitResult result = mc.level.clip(new ClipContext(
+                eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+        return result.getType() == HitResult.Type.BLOCK ? result : null;
+    }
+
+    private static boolean matchesCrosshair(BlockHitResult actual, BlockHitResult expected) {
+        return actual != null && expected != null
+                && actual.getBlockPos().equals(expected.getBlockPos())
                 && actual.getDirection() == expected.getDirection();
+    }
+
+    private static boolean crosshairMatches(Minecraft mc, BlockHitResult expected) {
+        return matchesCrosshair(aimedBlockHit(mc), expected);
     }
 
     private static void updateAim(LocalPlayer player, BlockHitResult hit) {
