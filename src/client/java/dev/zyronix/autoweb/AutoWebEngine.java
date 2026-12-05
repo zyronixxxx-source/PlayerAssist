@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -52,7 +53,8 @@ public final class AutoWebEngine {
     public static void onPlayerHit(Player target) {
         Minecraft mc = Minecraft.getInstance();
         if (!AutoWebConfig.enabled || mc.player == null || mc.level == null
-                || target == null || target == mc.player || !target.isAlive()) return;
+                || target == null || target == mc.player || !target.isAlive()
+                || !mc.player.getMainHandItem().is(net.minecraft.tags.ItemTags.SWORDS)) return;
         if (phase != IDLE) return;
         if (mc.player.distanceTo(target) > AutoWebConfig.range) return;
         if (cobwebSlot(mc.player) < 0) return;
@@ -220,10 +222,7 @@ public final class AutoWebEngine {
         Candidate best = null;
         BlockPos below = placement.below();
         if (level.getBlockState(below).isSolid()) {
-            Vec3 hit = new Vec3(placement.getX() + 0.5, placement.getY(),
-                    placement.getZ() + 0.5);
-            best = new Candidate(placement,
-                    new BlockHitResult(hit, Direction.UP, below, false));
+            best = visibleFaceCandidate(level, player, placement, below, Direction.UP);
         }
 
         if (AutoWebConfig.wallAwarePlacement) {
@@ -232,18 +231,40 @@ public final class AutoWebEngine {
                 if (!level.getBlockState(support).isSolid()) continue;
 
                 Direction face = direction.getOpposite();
-                Vec3 hit = new Vec3(
-                        support.getX() + 0.5 + face.getStepX() * 0.5,
-                        support.getY() + 0.5,
-                        support.getZ() + 0.5 + face.getStepZ() * 0.5);
-                Candidate option = new Candidate(placement,
-                        new BlockHitResult(hit, face, support, false));
-                if (best == null || candidateScore(player, option) < candidateScore(player, best)) {
+                Candidate option = visibleFaceCandidate(level, player, placement, support, face);
+                if (option != null && (best == null
+                        || candidateScore(player, option) < candidateScore(player, best))) {
                     best = option;
                 }
             }
         }
         return best;
+    }
+
+    /**
+     * A support face is eligible only if it is genuinely visible from the
+     * player's eye position. The previous planner could select a geometrically
+     * valid face on the far side of a block or target, then rotate toward that
+     * hidden face. Ray-casting each candidate prevents that opposite-side aim.
+     * The endpoint is inset slightly into the support block so the ray cast
+     * returns a stable block-face hit instead of grazing the block boundary.
+     */
+    private static Candidate visibleFaceCandidate(Level level, LocalPlayer player,
+                                                   BlockPos placement, BlockPos support,
+                                                   Direction face) {
+        Vec3 point = new Vec3(
+                support.getX() + 0.5 + face.getStepX() * 0.499,
+                support.getY() + 0.5 + face.getStepY() * 0.499,
+                support.getZ() + 0.5 + face.getStepZ() * 0.499);
+        Vec3 eye = new Vec3(player.getX(), player.getEyeY(), player.getZ());
+        BlockHitResult visible = level.clip(new ClipContext(
+                eye, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (visible.getType() != HitResult.Type.BLOCK
+                || !visible.getBlockPos().equals(support)
+                || visible.getDirection() != face) {
+            return null;
+        }
+        return new Candidate(placement, visible);
     }
 
     private static double candidateScore(LocalPlayer player, Candidate candidate) {
