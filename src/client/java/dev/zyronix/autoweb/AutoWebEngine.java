@@ -114,6 +114,8 @@ public final class AutoWebEngine {
     private record Candidate(BlockPos placement, BlockHitResult supportHit) {}
 
     private static void prepare(Minecraft mc) {
+        // Wait for PlateWeb to release the shared camera instead of fighting it.
+        if (!VisibleCameraRotation.acquire("hitweb")) return;
         LocalPlayer player = mc.player;
         Player target = pending;
         if (target == null || !target.isAlive()) {
@@ -340,7 +342,7 @@ public final class AutoWebEngine {
 
         updateAim(player, plannedHit);
         if (AutoWebConfig.visibleAim) {
-            if (!VisibleCameraRotation.rotateToward(player, targetYaw, targetPitch,
+            if (!VisibleCameraRotation.rotateToward("hitweb", player, targetYaw, targetPitch,
                     AutoWebConfig.rotationSpeed, AutoWebConfig.smoothRotation)) return;
         } else if (!VisibleCameraRotation.aligned(player, targetYaw, targetPitch, 1.5f)) {
             finish(mc, "cancelled: camera is not aligned");
@@ -429,6 +431,7 @@ public final class AutoWebEngine {
             oldSlot = -1;
             viewCaptured = false;
             phase = IDLE;
+            VisibleCameraRotation.release("hitweb");
         }
     }
 
@@ -442,14 +445,16 @@ public final class AutoWebEngine {
             player.getInventory().setSelectedSlot(oldSlot);
         }
         if (!viewCaptured || !VisibleCameraRotation.rotateToward(
-                player, oldYaw, oldPitch, AutoWebConfig.rotationSpeed, true)) return;
+                "hitweb", player, oldYaw, oldPitch, AutoWebConfig.rotationSpeed, true)) return;
 
         oldSlot = -1;
         viewCaptured = false;
         phase = IDLE;
+        VisibleCameraRotation.release("hitweb");
     }
 
     private static void resetWithoutPlayer() {
+        VisibleCameraRotation.release("hitweb");
         pending = null;
         phase = IDLE;
         waitTicks = 0;
