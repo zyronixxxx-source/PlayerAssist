@@ -392,7 +392,7 @@ public final class AutoWebEngine {
     private static BlockHitResult aimedBlockHit(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player == null) return null;
-        Vec3 eye = player.getEyePosition();
+        Vec3 eye = new Vec3(player.getX(), player.getEyeY(), player.getZ());
         Vec3 end = eye.add(player.getViewVector(1.0f).scale(6.0));
         var result = mc.level.clip(new ClipContext(
                 eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
