@@ -347,7 +347,7 @@ public final class AutoWebEngine {
             // Use the controller's maximum bounded turn rate during the post-hit
             // window so placement normally completes before the next sword swing.
             if (!VisibleCameraRotation.rotateToward("hitweb", player, targetYaw, targetPitch,
-                    45, true)) return;
+                    AutoWebConfig.rotationSpeed, AutoWebConfig.smoothRotation)) return;
         } else if (!VisibleCameraRotation.aligned(player, targetYaw, targetPitch, 1.5f)) {
             finish(mc, "cancelled: camera is not aligned");
             return;
