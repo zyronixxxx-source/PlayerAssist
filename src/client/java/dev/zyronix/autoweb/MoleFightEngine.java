@@ -33,7 +33,8 @@ public final class MoleFightEngine {
         if (!MoleFightConfig.enabled || mc.player == null || mc.level == null || target == null
                 || target == mc.player || !target.isAlive()
                 || !mc.player.getMainHandItem().is(ItemTags.SWORDS)
-                || mc.player.distanceTo(target) > 4.5f) return;
+                || mc.player.distanceTo(target) > 4.5f
+                || pending != null || phase != 0) return;
         int ps = findPlate(mc.player), ws = findWeb(mc.player);
         if (ps < 0) { log("activation rejected: pressure plate missing from hotbar"); return; }
         if (ws < 0) { log("activation rejected: cobweb missing from hotbar"); return; }
@@ -154,7 +155,9 @@ public final class MoleFightEngine {
     private static void aim(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || lockedPlatePos == null || pending == null || !pending.isAlive()) { reset(); return; }
-        if (!validPlatePosition(mc, lockedPlatePos)) { log("cancelled: plate position changed"); reset(); return; }
+        if (!validPlatePosition(mc, lockedPlatePos) || !targetStillNearPlate(pending, lockedPlatePos)) {
+            log("cancelled: target moved away or plate position changed"); reset(); return;
+        }
         if (MoleFightConfig.visibleAim) {
             if (!VisibleCameraRotation.rotateToward("plateweb", p, targetYaw, targetPitch,
                     MoleFightConfig.rotationSpeed, MoleFightConfig.smoothRotation)) return;
@@ -171,7 +174,7 @@ public final class MoleFightEngine {
     private static void placePlate(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || savedPlateHit == null || !isPressurePlateSlot(p, plateSlot)
-                || !validPlatePosition(mc, lockedPlatePos)) {
+                || !validPlatePosition(mc, lockedPlatePos) || !targetStillNearPlate(pending, lockedPlatePos)) {
             log("pressure plate placement rejected: preconditions failed or hotbar item changed"); reset(); return;
         }
         if (pending != null && MoleFightConfig.alreadyTrappedTargetProtection
@@ -192,6 +195,9 @@ public final class MoleFightEngine {
     }
 
     private static void confirmPlate(Minecraft mc) {
+        if (!targetStillNearPlate(pending, lockedPlatePos)) {
+            log("pressure plate confirmed too late: target moved away"); reset(); return;
+        }
         if (mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock) {
             log("pressure plate confirmed; recalculating visible aim for cobweb");
             Vec3 webTop = new Vec3(lockedPlatePos.getX() + 0.5,
@@ -210,6 +216,7 @@ public final class MoleFightEngine {
     private static void aimWeb(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || pending == null || !pending.isAlive() || lockedPlatePos == null
+                || !targetStillNearPlate(pending, lockedPlatePos)
                 || !(mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock)) {
             log("cobweb aim cancelled: target or confirmed plate lost"); reset(); return;
         }
@@ -233,7 +240,8 @@ public final class MoleFightEngine {
 
     private static void placeWeb(Minecraft mc) {
         LocalPlayer p = mc.player;
-        if (p == null || savedWebHit == null || !isCobwebSlot(p, webSlot)) {
+        if (p == null || savedWebHit == null || !isCobwebSlot(p, webSlot)
+                || !targetStillNearPlate(pending, lockedPlatePos)) {
             log("cobweb missing or hotbar item changed; sequence stopped"); reset(); return;
         }
         BlockPos webSpace = lockedPlatePos.above();
@@ -275,6 +283,14 @@ public final class MoleFightEngine {
             log("cobweb rejected/not confirmed");
             reset();
         }
+    }
+
+    private static boolean targetStillNearPlate(Player target, BlockPos platePos) {
+        if (target == null || !target.isAlive() || target.isRemoved() || platePos == null) return false;
+        double dx = target.getX() - (platePos.getX() + 0.5);
+        double dz = target.getZ() - (platePos.getZ() + 0.5);
+        double dy = target.getBoundingBox().minY - platePos.getY();
+        return dx * dx + dz * dz <= 1.75 * 1.75 && Math.abs(dy) <= 1.25;
     }
 
     private static boolean crosshairMatches(Minecraft mc, BlockHitResult expected) {
