@@ -354,15 +354,15 @@ public final class AutoWebEngine {
         }
 
         if (!VisibleCameraRotation.aligned(player, targetYaw, targetPitch, 1.5f)) return;
-        if (!isActualCrosshairAligned(mc)) return;
+        BlockHitResult actualHit = aimedBlockHit(mc);
+        if (!matchesPlannedFace(actualHit)) return;
         if (!placementStillValid(mc)) {
             finish(mc, "cancelled: final placement validation failed");
             return;
         }
 
-        // Final guard: aim must be correct before this call. Never place using
-        // the saved synthetic hit; use only the live Minecraft crosshair result.
-        BlockHitResult actualHit = (BlockHitResult) mc.hitResult;
+        // Use the live camera-direction block ray. Entity hitboxes are ignored
+        // so a target standing inside the intended web cell cannot mask the block.
         log("aim validated; sending cobweb placement");
         mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, actualHit);
         confirmationTicks = 0;
@@ -389,10 +389,19 @@ public final class AutoWebEngine {
         return support.relative(plannedHit.getDirection()).equals(plannedPlacement);
     }
 
-    private static boolean isActualCrosshairAligned(Minecraft mc) {
-        if (!(mc.hitResult instanceof BlockHitResult actual)
-                || actual.getType() != HitResult.Type.BLOCK) return false;
-        return actual.getBlockPos().equals(plannedHit.getBlockPos())
+    private static BlockHitResult aimedBlockHit(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null) return null;
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1.0f).scale(6.0));
+        var result = mc.level.clip(new ClipContext(
+                eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        return result.getType() == HitResult.Type.BLOCK ? result : null;
+    }
+
+    private static boolean matchesPlannedFace(BlockHitResult actual) {
+        return actual != null && plannedHit != null
+                && actual.getBlockPos().equals(plannedHit.getBlockPos())
                 && actual.getDirection() == plannedHit.getDirection();
     }
 
