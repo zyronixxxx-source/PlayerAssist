@@ -240,7 +240,7 @@ public final class MoleFightEngine {
         log("cobweb placement attempted");
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, (BlockHitResult) mc.hitResult);
         confirmTicks = 0;
-        phase = 5;
+        phase = 6;
     }
 
     private static void confirmWeb(Minecraft mc) {
