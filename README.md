@@ -15,7 +15,7 @@ Fabric client mod for two inventory-selected combat placement modes. Press **F4*
 
 ## Hit confirmation limitation
 
-The confirmation requires both client-observed target health/absorption loss and a newly advanced hurt-time state after the attack hook. It is not an authoritative server acknowledgement and must be tested on the intended server and Minecraft version.
+The confirmation uses the server-replicated hurt-animation event for the captured target. It is stronger than a local swing/click check, but it is not proof that a particular attacker's hit was accepted by every server implementation. Test on the intended server and Minecraft version.
 
 ## Build
 
