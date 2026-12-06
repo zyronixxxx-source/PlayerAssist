@@ -18,10 +18,4 @@ public abstract class MultiPlayerGameModeMixin {
         }
     }
 
-    @Inject(method = "attack", at = @At("TAIL"))
-    private void molefight$markAttackReturned(Player player, Entity target, CallbackInfo ci) {
-        if (target instanceof Player victim) {
-            CombatModeController.markAttackReturned(victim);
-        }
-    }
 }
