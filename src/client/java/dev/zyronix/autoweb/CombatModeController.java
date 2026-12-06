@@ -16,6 +16,7 @@ public final class CombatModeController {
     private static Player attackTarget;
     private static float healthBefore;
     private static int hurtTimeBefore;
+    private static boolean damageEventConfirmed;
     private static int confirmationTicks;
     private static boolean awaitingConfirmation;
     private static final int HIT_CONFIRMATION_TIMEOUT = 8;
@@ -66,6 +67,7 @@ public final class CombatModeController {
         attackTarget = target;
         healthBefore = target.getHealth() + target.getAbsorptionAmount();
         hurtTimeBefore = target.hurtTime;
+        damageEventConfirmed = false;
         confirmationTicks = 0;
         awaitingConfirmation = true;
         System.out.println("[MOLEFIGHT] Attack observed; waiting for damage confirmation"
@@ -86,17 +88,9 @@ public final class CombatModeController {
         }
 
         Player target = attackTarget;
-        float healthNow = target.getHealth() + target.getAbsorptionAmount();
-        // Remote player health is not reliably synchronized to the client in
-        // multiplayer. Requiring a health decrease here silently blocks every
-        // placement on many servers. The replicated hurt animation is the
-        // client-visible confirmation signal: it must start or reset after
-        // the pre-attack snapshot.
-        boolean hurtConfirmed = target.hurtTime > 0
-                && (hurtTimeBefore == 0 || target.hurtTime > hurtTimeBefore);
-        if (hurtConfirmed) {
+        if (damageEventConfirmed) {
             clearPending();
-            System.out.println("[MOLEFIGHT] Damage confirmed; dispatching "
+            System.out.println("[MOLEFIGHT] Server-replicated hurt event confirmed; dispatching "
                     + selectedMode(mc.player));
             if (selectedMode(mc.player) == Mode.PLATE_WEB) MoleFightEngine.onPlayerHit(target);
             else AutoWebEngine.onPlayerHit(target);
@@ -104,16 +98,23 @@ public final class CombatModeController {
         }
 
         if (++confirmationTicks >= HIT_CONFIRMATION_TIMEOUT) {
-            System.out.println("[MOLEFIGHT] Attack not confirmed; no placement triggered"
-                    + " (hurtBefore=" + hurtTimeBefore + ", hurtNow=" + target.hurtTime
-                    + ", healthBefore=" + healthBefore + ", healthNow=" + healthNow + ")");
+            System.out.println("[MOLEFIGHT] No replicated hurt event; no placement triggered"
+                    + " (hurtBefore=" + hurtTimeBefore + ", hurtNow=" + target.hurtTime + ")");
             clearPending();
+        }
+    }
+
+    /** Called by the entity-event mixin when the server replicates hurt status 2. */
+    public static void onHurtAnimation(Player target) {
+        if (awaitingConfirmation && target != null && target == attackTarget) {
+            damageEventConfirmed = true;
         }
     }
 
     private static void clearPending() {
         attackTarget = null;
         awaitingConfirmation = false;
+        damageEventConfirmed = false;
         confirmationTicks = 0;
     }
 }
