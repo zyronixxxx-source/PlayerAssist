@@ -3,7 +3,11 @@ on:
   push:
     branches: [ "molefight-modernized" ]
     paths:
-      - "MOLEFIGHT-1.1.0-source-audited.zip"
+      - "src/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
+      - ".github/workflows/autoweb-build.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,11 +16,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack latest audited source
+      - name: Verify project files
         run: |
-          test -f MOLEFIGHT-1.1.0-source-audited.zip
-          unzip -o MOLEFIGHT-1.1.0-source-audited.zip -d .
           test -f build.gradle
+          test -f gradle.properties
+          test -f src/client/java/dev/zyronix/autoweb/CombatModeController.java
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,7 +37,7 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
       - name: Package complete source ZIP
-        run: zip -r MOLEFIGHT-1.1.0-source-built.zip . -x './.git/*' './.gradle/*' './build/*' './MOLEFIGHT-1.1.0-source-audited.zip' './MOLEFIGHT-1.1.0-source-built.zip'
+        run: zip -r MOLEFIGHT-1.1.0-source-built.zip . -x './.git/*' './.gradle/*' './build/*' './MOLEFIGHT-1.1.0-source-built.zip'
       - name: Upload source ZIP
         uses: actions/upload-artifact@v4
         with:
