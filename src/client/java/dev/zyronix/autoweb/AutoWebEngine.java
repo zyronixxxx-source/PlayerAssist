@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -43,6 +44,8 @@ public final class AutoWebEngine {
     private static BlockPos plannedPlacement;
     private static BlockPos plannedFeetCell;
     private static BlockPos plannedHeadCell;
+    private static boolean serverPlacementConfirmed;
+    private static boolean serverPlacementRejected;
 
     private AutoWebEngine() {}
 
@@ -365,19 +368,29 @@ public final class AutoWebEngine {
         // Use the live camera-direction block ray. Entity hitboxes are ignored
         // so a target standing inside the intended web cell cannot mask the block.
         log("aim validated; sending cobweb placement");
+        serverPlacementConfirmed = false;
+        serverPlacementRejected = false;
         mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, actualHit);
         confirmationTicks = 0;
         phase = CONFIRMING;
     }
 
+    /** Called only from the inbound server block-update packet handlers. */
+    public static void onServerBlockUpdate(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (phase != CONFIRMING || plannedPlacement == null || !plannedPlacement.equals(pos)) return;
+        serverPlacementConfirmed = state.is(Blocks.COBWEB);
+        serverPlacementRejected = !serverPlacementConfirmed;
+    }
+
     private static void confirmPlacement(Minecraft mc) {
-        if (plannedPlacement != null && WebPlacementSafety.isCobweb(mc.level, plannedPlacement)) {
-            log("cobweb placement confirmed in client world");
+        if (serverPlacementConfirmed && plannedPlacement != null
+                && WebPlacementSafety.isCobweb(mc.level, plannedPlacement)) {
+            log("cobweb placement confirmed by server block update");
             finish(mc, "completed");
             return;
         }
-        if (++confirmationTicks >= CONFIRMATION_TIMEOUT_TICKS) {
-            finish(mc, "placement not confirmed; no retry sent");
+        if (serverPlacementRejected || ++confirmationTicks >= 20) {
+            finish(mc, "server did not confirm cobweb placement; no retry sent");
         }
     }
 
@@ -429,6 +442,8 @@ public final class AutoWebEngine {
         waitTicks = 0;
         confirmationTicks = 0;
         webSlot = -1;
+        serverPlacementConfirmed = false;
+        serverPlacementRejected = false;
 
         LocalPlayer player = mc.player;
         if (player == null) {
@@ -471,6 +486,8 @@ public final class AutoWebEngine {
         confirmationTicks = 0;
         oldSlot = -1;
         webSlot = -1;
+        serverPlacementConfirmed = false;
+        serverPlacementRejected = false;
         viewCaptured = false;
         plannedHit = null;
         plannedPlacement = null;

@@ -9,17 +9,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.PressurePlateBlock;
 
-/** Chooses one web mode and dispatches only after client-observed damage. */
+/** Chooses one web mode and dispatches only after a server-attributed direct melee damage event. */
 public final class CombatModeController {
     public enum Mode { HIT_WEB, PLATE_WEB }
 
     private static Player attackTarget;
-    private static float healthBefore;
-    private static int hurtTimeBefore;
     private static boolean damageEventConfirmed;
     private static int confirmationTicks;
     private static boolean awaitingConfirmation;
-    private static final int HIT_CONFIRMATION_TIMEOUT = 8;
+    private static final int HIT_CONFIRMATION_TIMEOUT = 20;
 
     private CombatModeController() {}
 
@@ -64,8 +62,6 @@ public final class CombatModeController {
                 || attacker.distanceTo(target) > 4.5f) return;
 
         // A newer attack on a different target supersedes an unconfirmed one.
-        // Otherwise a rapid second attack could be discarded and its TAIL hook
-        // could accidentally erase the first pending target.
         if (awaitingConfirmation) {
             if (attackTarget == target) return;
             System.out.println("[MOLEFIGHT] Replacing unconfirmed target with newer attack");
@@ -73,13 +69,27 @@ public final class CombatModeController {
         }
 
         attackTarget = target;
-        healthBefore = target.getHealth() + target.getAbsorptionAmount();
-        hurtTimeBefore = target.hurtTime;
         damageEventConfirmed = false;
         confirmationTicks = 0;
         awaitingConfirmation = true;
-        System.out.println("[MOLEFIGHT] Attack observed; waiting for damage confirmation"
-                + " (health=" + healthBefore + ", hurtTime=" + hurtTimeBefore + ")");
+        System.out.println("[MOLEFIGHT] Attack observed; waiting for server-attributed melee damage");
+    }
+
+    /**
+     * Called from ClientPacketListener.handleDamageEvent.
+     * Minecraft's packet stores optional entity IDs as entityId + 1 (zero means absent).
+     * Requiring both cause and direct entity to be the local player rejects projectiles
+     * and damage caused by another entity during the pending-hit window.
+     */
+    public static void onDamageEvent(int damagedEntityId, int sourceCauseId, int sourceDirectId) {
+        LocalPlayer attacker = Minecraft.getInstance().player;
+        if (!awaitingConfirmation || attacker == null || attackTarget == null) return;
+        int expectedSourceId = attacker.getId() + 1;
+        if (attackTarget.getId() == damagedEntityId
+                && sourceCauseId == expectedSourceId
+                && sourceDirectId == expectedSourceId) {
+            damageEventConfirmed = true;
+        }
     }
 
     private static void tick(Minecraft mc) {
@@ -93,24 +103,16 @@ public final class CombatModeController {
         Player target = attackTarget;
         if (damageEventConfirmed) {
             clearPending();
-            System.out.println("[MOLEFIGHT] Server-replicated hurt event confirmed; dispatching "
-                    + selectedMode(mc.player));
-            if (selectedMode(mc.player) == Mode.PLATE_WEB) MoleFightEngine.onPlayerHit(target);
+            Mode mode = selectedMode(mc.player);
+            System.out.println("[MOLEFIGHT] Server-confirmed direct melee damage; dispatching " + mode);
+            if (mode == Mode.PLATE_WEB) MoleFightEngine.onPlayerHit(target);
             else AutoWebEngine.onPlayerHit(target);
             return;
         }
 
         if (++confirmationTicks >= HIT_CONFIRMATION_TIMEOUT) {
-            System.out.println("[MOLEFIGHT] No replicated hurt event; no placement triggered"
-                    + " (hurtBefore=" + hurtTimeBefore + ", hurtNow=" + target.hurtTime + ")");
+            System.out.println("[MOLEFIGHT] No matching server damage event; no placement triggered");
             clearPending();
-        }
-    }
-
-    /** Called by the entity-event mixin when the server replicates hurt status 2. */
-    public static void onHurtAnimation(Player target) {
-        if (awaitingConfirmation && target != null && target == attackTarget) {
-            damageEventConfirmed = true;
         }
     }
 

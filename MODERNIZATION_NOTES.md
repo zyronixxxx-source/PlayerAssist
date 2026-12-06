@@ -16,3 +16,9 @@ This branch focuses the active client on Auto HitWeb and Auto PlateWeb.
 ## Verification
 
 GitHub Actions compiles the project. A successful build verifies source compilation and packaging only; live in-game placement and rotation still require testing in Minecraft 26.2.
+
+## Server-authoritative confirmation audit
+
+- Replaced the legacy entity-status hurt hook with the Minecraft 26.2 damage-event packet. Dispatch requires the captured target ID and both direct/cause entity IDs to match the local player.
+- HitWeb and PlateWeb now wait for inbound server block-update packets (single-block or section updates) before marking placements confirmed or advancing the PlateWeb sequence.
+- Missing or rejected server confirmations fail closed; local client prediction alone is not accepted as proof.

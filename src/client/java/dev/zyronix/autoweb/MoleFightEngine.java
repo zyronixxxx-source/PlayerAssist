@@ -25,6 +25,8 @@ public final class MoleFightEngine {
     private static float targetYaw, targetPitch, savedYaw, savedPitch;
     private static BlockHitResult savedPlateHit, savedWebHit;
     private static boolean viewCaptured;
+    private static boolean serverPlateConfirmed, serverPlateRejected;
+    private static boolean serverWebConfirmed, serverWebRejected;
 
     private MoleFightEngine() {}
     public static void register() { ClientTickEvents.END_CLIENT_TICK.register(MoleFightEngine::tick); }
@@ -206,6 +208,8 @@ public final class MoleFightEngine {
             log("pressure plate slot selection failed"); reset(); return;
         }
         log("pressure plate placement attempted");
+        serverPlateConfirmed = false;
+        serverPlateRejected = false;
         BlockHitResult actualHit = aimedBlockHit(mc);
         if (!matchesCrosshair(actualHit, savedPlateHit)) {
             log("pressure plate placement cancelled: camera ray no longer hits planned face"); reset(); return;
@@ -215,12 +219,24 @@ public final class MoleFightEngine {
         phase = 3;
     }
 
+    /** Called only from inbound server block-update packet handlers. */
+    public static void onServerBlockUpdate(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (lockedPlatePos == null || pos == null || state == null) return;
+        if (phase == 3 && lockedPlatePos.equals(pos)) {
+            serverPlateConfirmed = state.getBlock() instanceof PressurePlateBlock;
+            serverPlateRejected = !serverPlateConfirmed;
+        } else if (phase == 6 && lockedPlatePos.above().equals(pos)) {
+            serverWebConfirmed = state.is(Items.COBWEB.getBlock());
+            serverWebRejected = !serverWebConfirmed;
+        }
+    }
+
     private static void confirmPlate(Minecraft mc) {
         if (!targetStillNearPlate(pending, lockedPlatePos)) {
-            log("pressure plate confirmed too late: target moved away"); reset(); return;
+            log("pressure plate confirmation arrived too late: target moved away"); reset(); return;
         }
-        if (mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock) {
-            log("pressure plate confirmed; recalculating visible aim for cobweb");
+        if (serverPlateConfirmed && mc.level.getBlockState(lockedPlatePos).getBlock() instanceof PressurePlateBlock) {
+            log("server confirmed pressure plate; recalculating visible aim for cobweb");
             Vec3 webTop = new Vec3(lockedPlatePos.getX() + 0.5,
                     lockedPlatePos.getY() + 0.0625, lockedPlatePos.getZ() + 0.5);
             savedWebHit = new BlockHitResult(webTop, Direction.UP, lockedPlatePos, false);
@@ -228,8 +244,8 @@ public final class MoleFightEngine {
             phase = 4;
             return;
         }
-        if (++confirmTicks >= 8) {
-            log("pressure plate rejected/not confirmed; sequence stopped");
+        if (serverPlateRejected || ++confirmTicks >= 20) {
+            log("server did not confirm pressure plate; sequence stopped");
             reset();
         }
     }
@@ -288,6 +304,8 @@ public final class MoleFightEngine {
             log("cobweb placement cancelled: slot or actual crosshair not valid"); reset(); return;
         }
         log("cobweb placement attempted");
+        serverWebConfirmed = false;
+        serverWebRejected = false;
         BlockHitResult actualHit = aimedBlockHit(mc);
         if (!matchesCrosshair(actualHit, savedWebHit)) {
             log("cobweb placement cancelled: camera ray no longer hits planned face"); reset(); return;
@@ -298,8 +316,8 @@ public final class MoleFightEngine {
     }
 
     private static void confirmWeb(Minecraft mc) {
-        if (WebPlacementSafety.isCobweb(mc.level, lockedPlatePos.above())) {
-            log("cobweb confirmed");
+        if (serverWebConfirmed && WebPlacementSafety.isCobweb(mc.level, lockedPlatePos.above())) {
+            log("server confirmed cobweb");
             pending = null;
             if (MoleFightConfig.restorePreviousView) phase = 7;
             else {
@@ -308,8 +326,8 @@ public final class MoleFightEngine {
             }
             return;
         }
-        if (++confirmTicks >= 8) {
-            log("cobweb rejected/not confirmed");
+        if (serverWebRejected || ++confirmTicks >= 20) {
+            log("server did not confirm cobweb placement");
             reset();
         }
     }
@@ -398,6 +416,10 @@ public final class MoleFightEngine {
         webSlot = -1;
         originalSlot = -1;
         viewCaptured = false;
+        serverPlateConfirmed = false;
+        serverPlateRejected = false;
+        serverWebConfirmed = false;
+        serverWebRejected = false;
         HotbarLeaseManager.release("plateweb", MoleFightConfig.restoreSlot);
         VisibleCameraRotation.release("plateweb");
     }
