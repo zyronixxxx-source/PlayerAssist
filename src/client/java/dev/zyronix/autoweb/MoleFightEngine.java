@@ -33,7 +33,7 @@ public final class MoleFightEngine {
         Minecraft mc = Minecraft.getInstance();
         if (!MoleFightConfig.enabled || mc.player == null || mc.level == null || target == null
                 || target == mc.player || !target.isAlive()
-                || !mc.player.getMainHandItem().is(ItemTags.SWORDS)
+                || !CombatModeController.isMeleeWeapon(mc.player.getMainHandItem())
                 || mc.player.distanceTo(target) > 4.5f
                 || pending != null || phase != 0) return;
         int ps = findPlate(mc.player), ws = findWeb(mc.player);
