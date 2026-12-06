@@ -9,7 +9,7 @@ Fabric client mod for two inventory-selected combat placement modes. Press **F4*
 - If no pressure plate is present, the controller selects **HitWeb only**.
 - The selected engine still requires its own placement items; missing cobwebs or pressure plates cause a safe no-op.
 - HitWeb prioritizes a valid visible HeadWeb placement and uses FeetWeb only as fallback.
-- Both modes wait for client-observed target health/absorption loss AND a newly advanced hurt-time state before beginning their sequence. Sword and axe attacks are accepted; unrelated health loss alone cannot confirm a hit.
+- Both modes wait for the captured target's replicated hurt-animation event (entity status 2) before beginning their sequence. Sword and axe attacks are accepted. A newer attack on a different target replaces an older unconfirmed target.
 - Camera movement is visible only. No silent or packet-only rotation is implemented.
 - TriggerBot and ShieldBreaker are not registered as active modules.
 
