@@ -60,9 +60,17 @@ public final class CombatModeController {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer attacker = mc.player;
         if (!isEnabled() || attacker == null || target == null || target == attacker
-                || !target.isAlive() || awaitingConfirmation
-                || !isMeleeWeapon(attacker.getMainHandItem())
+                || !target.isAlive() || !isMeleeWeapon(attacker.getMainHandItem())
                 || attacker.distanceTo(target) > 4.5f) return;
+
+        // A newer attack on a different target supersedes an unconfirmed one.
+        // Otherwise a rapid second attack could be discarded and its TAIL hook
+        // could accidentally erase the first pending target.
+        if (awaitingConfirmation) {
+            if (attackTarget == target) return;
+            System.out.println("[MOLEFIGHT] Replacing unconfirmed target with newer attack");
+            clearPending();
+        }
 
         attackTarget = target;
         healthBefore = target.getHealth() + target.getAbsorptionAmount();
@@ -72,11 +80,6 @@ public final class CombatModeController {
         awaitingConfirmation = true;
         System.out.println("[MOLEFIGHT] Attack observed; waiting for damage confirmation"
                 + " (health=" + healthBefore + ", hurtTime=" + hurtTimeBefore + ")");
-    }
-
-    /** The attack method returning is not itself proof of a successful hit. */
-    public static void markAttackReturned(Player target) {
-        if (awaitingConfirmation && attackTarget != target) clearPending();
     }
 
     private static void tick(Minecraft mc) {
