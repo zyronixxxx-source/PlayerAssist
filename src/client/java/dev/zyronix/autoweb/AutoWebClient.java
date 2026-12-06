@@ -38,8 +38,6 @@ public final class AutoWebClient implements ClientModInitializer {
         AutoWebConfig.load();
         MoleFightConfig.load();
 
-        // Old installations may have both flags saved as ON. Resolve safely:
-        // HitWeb keeps priority on first launch; enabling PlateWeb later switches modes.
         if (AutoWebConfig.enabled && MoleFightConfig.enabled) {
             MoleFightConfig.enabled = false;
             MoleFightConfig.save();
@@ -47,6 +45,8 @@ public final class AutoWebClient implements ClientModInitializer {
 
         AutoWebEngine.register();
         MoleFightEngine.register();
+        CombatModeController.register();
+
         menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.molefight.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_F4, KeyMapping.Category.MISC));
         hitWebToggle = KeyMappingHelper.registerKeyMapping(new KeyMapping(
