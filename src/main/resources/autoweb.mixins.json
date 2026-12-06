@@ -2,6 +2,11 @@
   "required": true,
   "package": "dev.zyronix.autoweb.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["MultiPlayerGameModeMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "MultiPlayerGameModeMixin",
+    "EntityHurtEventMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
