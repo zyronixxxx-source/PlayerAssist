@@ -21,6 +21,7 @@ jobs:
           test -f build.gradle
           test -f gradle.properties
           test -f src/client/java/dev/zyronix/autoweb/CombatModeController.java
+          test -f src/client/java/dev/zyronix/autoweb/mixin/ClientPacketListenerMixin.java
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,8 +29,69 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
-      - name: Build mod
+      - name: Build mod and run available tests
         run: gradle --no-daemon clean build
+      - name: Inspect final mod JAR
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import collections, glob, json, os, zipfile
+          jars = sorted(glob.glob("build/libs/*.jar"))
+          if not jars:
+              raise SystemExit("No JARs were produced")
+          mod_jars = []
+          for path in jars:
+              with zipfile.ZipFile(path) as z:
+                  if "fabric.mod.json" in z.namelist():
+                      mod_jars.append(path)
+          if len(mod_jars) != 1:
+              raise SystemExit(f"Expected exactly one distributable mod JAR, found {mod_jars}")
+          path = mod_jars[0]
+          with zipfile.ZipFile(path) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP entry: {bad}")
+              names = z.namelist()
+              duplicates = [name for name, count in collections.Counter(names).items() if count > 1]
+              if duplicates:
+                  raise SystemExit(f"Duplicate archive entries: {duplicates}")
+              class_names = [name for name in names if name.endswith(".class")]
+              duplicate_classes = [name for name, count in collections.Counter(class_names).items() if count > 1]
+              if duplicate_classes:
+                  raise SystemExit(f"Duplicate classes: {duplicate_classes}")
+              metadata = json.loads(z.read("fabric.mod.json"))
+              assert metadata["id"] == "hitweb", metadata.get("id")
+              assert metadata["version"] == "1.1.0", metadata.get("version")
+              assert metadata["environment"] == "client", metadata.get("environment")
+              assert metadata["depends"]["minecraft"] == "~26.2"
+              assert metadata["depends"]["fabricloader"] == ">=0.19.3"
+              mixin_path = "autoweb.mixins.json"
+              assert mixin_path in names, "Missing mixin configuration"
+              mixins = json.loads(z.read(mixin_path))
+              required = {
+                  "dev/zyronix/autoweb/AutoWebClient.class",
+                  "dev/zyronix/autoweb/CombatModeController.class",
+                  "dev/zyronix/autoweb/AutoWebEngine.class",
+                  "dev/zyronix/autoweb/MoleFightEngine.class",
+                  "dev/zyronix/autoweb/VisibleCameraRotation.class",
+                  "dev/zyronix/autoweb/HotbarLeaseManager.class",
+                  "dev/zyronix/autoweb/MoleFightScreen.class",
+                  "dev/zyronix/autoweb/mixin/MultiPlayerGameModeMixin.class",
+                  "dev/zyronix/autoweb/mixin/ClientPacketListenerMixin.class",
+              }
+              missing = sorted(required.difference(names))
+              if missing:
+                  raise SystemExit(f"Missing required classes: {missing}")
+              for mixin in mixins["client"]:
+                  entry = "dev/zyronix/autoweb/mixin/" + mixin + ".class"
+                  if entry not in names:
+                      raise SystemExit(f"Mixin class not packaged: {entry}")
+              if "dev/zyronix/autoweb/mixin/EntityHurtEventMixin.class" in names:
+                  raise SystemExit("Obsolete hurt-event mixin is still packaged")
+              print(f"Verified JAR: {path} ({os.path.getsize(path)} bytes)")
+              print(f"Mod ID/version: {metadata['id']} {metadata['version']}")
+              print(f"Client classes: {len(class_names)}; mixins: {mixins['client']}")
+          PY
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
