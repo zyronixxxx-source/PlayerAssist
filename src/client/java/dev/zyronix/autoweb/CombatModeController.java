@@ -84,10 +84,9 @@ public final class CombatModeController {
     public static void onDamageEvent(int damagedEntityId, int sourceCauseId, int sourceDirectId) {
         LocalPlayer attacker = Minecraft.getInstance().player;
         if (!awaitingConfirmation || attacker == null || attackTarget == null) return;
-        int expectedSourceId = attacker.getId() + 1;
-        if (attackTarget.getId() == damagedEntityId
-                && sourceCauseId == expectedSourceId
-                && sourceDirectId == expectedSourceId) {
+        if (CombatDamageMatcher.matchesDirectMeleeDamage(
+                damagedEntityId, sourceCauseId, sourceDirectId,
+                attackTarget.getId(), attacker.getId())) {
             damageEventConfirmed = true;
         }
     }
