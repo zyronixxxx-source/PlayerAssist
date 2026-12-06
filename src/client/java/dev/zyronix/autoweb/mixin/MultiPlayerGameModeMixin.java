@@ -1,9 +1,6 @@
 package dev.zyronix.autoweb.mixin;
 
-import dev.zyronix.autoweb.AutoWebConfig;
-import dev.zyronix.autoweb.AutoWebEngine;
-import dev.zyronix.autoweb.MoleFightConfig;
-import dev.zyronix.autoweb.MoleFightEngine;
+import dev.zyronix.autoweb.CombatModeController;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -14,16 +11,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin {
-    @Inject(method = "attack", at = @At("TAIL"))
-    private void molefight$afterAttack(Player player, Entity target, CallbackInfo ci) {
-        if (!(target instanceof Player victim)) return;
+    @Inject(method = "attack", at = @At("HEAD"))
+    private void molefight$captureBeforeAttack(Player player, Entity target, CallbackInfo ci) {
+        if (target instanceof Player victim) {
+            CombatModeController.capturePreAttack(victim);
+        }
+    }
 
-        // Exactly one module may claim an attack. Never queue both engines for
-        // the same hit or let them compete for the shared visible camera.
-        if (AutoWebConfig.enabled) {
-            AutoWebEngine.onPlayerHit(victim);
-        } else if (MoleFightConfig.enabled) {
-            MoleFightEngine.onPlayerHit(victim);
+    @Inject(method = "attack", at = @At("TAIL"))
+    private void molefight$markAttackReturned(Player player, Entity target, CallbackInfo ci) {
+        if (target instanceof Player victim) {
+            CombatModeController.markAttackReturned(victim);
         }
     }
 }
