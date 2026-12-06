@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.PressurePlateBlock;
 
-/** Chooses one web mode and only dispatches after a client-observed hit confirmation. */
+/** Chooses one web mode and dispatches only after client-observed damage. */
 public final class CombatModeController {
     public enum Mode { HIT_WEB, PLATE_WEB }
 
@@ -18,7 +18,7 @@ public final class CombatModeController {
     private static int hurtTimeBefore;
     private static int confirmationTicks;
     private static boolean awaitingConfirmation;
-    private static final int HIT_CONFIRMATION_TIMEOUT = 5;
+    private static final int HIT_CONFIRMATION_TIMEOUT = 8;
 
     private CombatModeController() {}
 
@@ -42,7 +42,6 @@ public final class CombatModeController {
 
     public static boolean isEnabled() { return AutoWebConfig.enabled || MoleFightConfig.enabled; }
 
-    /** Accept conventional melee weapons; ranged tools never arm a web sequence. */
     public static boolean isMeleeWeapon(ItemStack stack) {
         return stack != null && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES));
     }
@@ -55,21 +54,25 @@ public final class CombatModeController {
         if (!enabled) clearPending();
     }
 
-    /** Called at attack HEAD, before vanilla/client prediction can alter hurt state. */
+    /** Snapshot the victim before vanilla attack processing. */
     public static void capturePreAttack(Player target) {
         Minecraft mc = Minecraft.getInstance();
-        if (!isEnabled() || mc.player == null || target == null || target == mc.player
-                || !target.isAlive() || awaitingConfirmation) return;
-        if (!isMeleeWeapon(mc.player.getMainHandItem())
-                || mc.player.distanceTo(target) > 4.5f) return;
+        LocalPlayer attacker = mc.player;
+        if (!isEnabled() || attacker == null || target == null || target == attacker
+                || !target.isAlive() || awaitingConfirmation
+                || !isMeleeWeapon(attacker.getMainHandItem())
+                || attacker.distanceTo(target) > 4.5f) return;
+
         attackTarget = target;
         healthBefore = target.getHealth() + target.getAbsorptionAmount();
         hurtTimeBefore = target.hurtTime;
         confirmationTicks = 0;
         awaitingConfirmation = true;
+        System.out.println("[MOLEFIGHT] Attack observed; waiting for damage confirmation"
+                + " (health=" + healthBefore + ", hurtTime=" + hurtTimeBefore + ")");
     }
 
-    /** Called at attack TAIL; deliberately does not start either engine. */
+    /** The attack method returning is not itself proof of a successful hit. */
     public static void markAttackReturned(Player target) {
         if (awaitingConfirmation && attackTarget != target) clearPending();
     }
@@ -81,19 +84,30 @@ public final class CombatModeController {
             clearPending();
             return;
         }
+
         Player target = attackTarget;
         float healthNow = target.getHealth() + target.getAbsorptionAmount();
         boolean healthDropped = healthNow < healthBefore - 0.001f;
-        boolean hurtStateAdvanced = target.hurtTime > hurtTimeBefore && target.hurtTime > 0;
-        // Require both independent client-side signals. Health loss alone can be
-        // caused by unrelated fall/fire damage during the confirmation window.
-        if (healthDropped && hurtStateAdvanced) {
+        // hurtTime is reset by a confirmed hit, but can already be at its
+        // maximum when the next legitimate hit lands. Requiring it to be
+        // strictly greater than the snapshot incorrectly rejects that hit.
+        boolean hurtStatePresent = target.hurtTime > 0;
+        boolean hurtStateAdvanced = target.hurtTime > hurtTimeBefore;
+        if (healthDropped && (hurtStatePresent || hurtStateAdvanced)) {
             clearPending();
+            System.out.println("[MOLEFIGHT] Damage confirmed; dispatching "
+                    + selectedMode(mc.player));
             if (selectedMode(mc.player) == Mode.PLATE_WEB) MoleFightEngine.onPlayerHit(target);
             else AutoWebEngine.onPlayerHit(target);
             return;
         }
-        if (++confirmationTicks >= HIT_CONFIRMATION_TIMEOUT) clearPending();
+
+        if (++confirmationTicks >= HIT_CONFIRMATION_TIMEOUT) {
+            System.out.println("[MOLEFIGHT] Attack not confirmed; no placement triggered"
+                    + " (healthBefore=" + healthBefore + ", healthNow=" + healthNow
+                    + ", hurtBefore=" + hurtTimeBefore + ", hurtNow=" + target.hurtTime + ")");
+            clearPending();
+        }
     }
 
     private static void clearPending() {
