@@ -32,6 +32,23 @@ jobs:
           gradle-version: '9.6.1'
       - name: Build mod and run available tests
         run: gradle --no-daemon clean build
+      - name: Verify JUnit test reports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          reports = sorted(Path("build/test-results/test").glob("TEST-*.xml"))
+          if not reports:
+              raise SystemExit("No JUnit test reports were produced")
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          for report in reports:
+              root = ET.parse(report).getroot()
+              for key in totals:
+                  totals[key] += int(root.attrib.get(key, 0))
+          if totals["tests"] < 6 or totals["failures"] or totals["errors"]:
+              raise SystemExit(f"Unit test verification failed: {totals}")
+          print(f"JUnit tests verified: {totals}")
+          PY
       - name: Inspect final mod JAR
         shell: bash
         run: |
@@ -68,6 +85,7 @@ jobs:
               assert metadata["environment"] == "client", metadata.get("environment")
               assert metadata["depends"]["minecraft"] == "~26.2"
               assert metadata["depends"]["fabricloader"] == ">=0.19.3"
+              assert metadata["depends"]["fabric-api"] == ">=0.156.0"
               mixin_path = "autoweb.mixins.json"
               assert mixin_path in names, "Missing mixin configuration"
               mixins = json.loads(z.read(mixin_path))

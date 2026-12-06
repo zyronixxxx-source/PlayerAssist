@@ -42,15 +42,15 @@ public final class AutoWebConfig {
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
             enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
-            toggleKey = Math.max(-1, Math.min(348, Integer.parseInt(p.getProperty("toggleKey", "71"))));
+            toggleKey = clamp(parse(p, "toggleKey", "71"), -1, 348);
             placement = enumValue(Placement.class, p.getProperty("placement"), Placement.FEET);
             rotation = Rotation.VISIBLE;
             visibleAim = Boolean.parseBoolean(p.getProperty("visibleAim", "true"));
-            rotationSpeed = Math.max(1, Math.min(45, Integer.parseInt(p.getProperty("rotationSpeed", "45"))));
+            rotationSpeed = clamp(parse(p, "rotationSpeed", "45"), 1, 45);
             smoothRotation = Boolean.parseBoolean(p.getProperty("smoothRotation", "true"));
             restorePreviousView = Boolean.parseBoolean(p.getProperty("restorePreviousView", "true"));
-            delayTicks = Math.max(0, Math.min(3, Integer.parseInt(p.getProperty("delayTicks", "0"))));
-            range = Math.max(2, Math.min(6, Integer.parseInt(p.getProperty("range", "4"))));
+            delayTicks = clamp(parse(p, "delayTicks", "0"), 0, 3);
+            range = clamp(parse(p, "range", "4"), 2, 6);
             smartWebPlacement = Boolean.parseBoolean(p.getProperty("smartWebPlacement", "true"));
             headWebPriority = Boolean.parseBoolean(p.getProperty("headWebPriority", "true"));
             feetWebFallback = Boolean.parseBoolean(p.getProperty("feetWebFallback", "true"));
@@ -62,6 +62,13 @@ public final class AutoWebConfig {
             existingCobwebDetection = Boolean.parseBoolean(p.getProperty("existingCobwebDetection", "true"));
             alreadyTrappedTargetProtection = Boolean.parseBoolean(p.getProperty("alreadyTrappedTargetProtection", "true"));
         } catch (Exception e) { System.err.println("[AutoWeb] Config load failed: " + e.getMessage()); }
+    }
+    private static int parse(Properties p, String key, String fallback) {
+        try { return Integer.parseInt(p.getProperty(key, fallback)); }
+        catch (NumberFormatException ignored) { return Integer.parseInt(fallback); }
+    }
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
     private static <T extends Enum<T>> T enumValue(Class<T> type, String value, T fallback) {
         try { return Enum.valueOf(type, value); } catch (Exception ignored) { return fallback; }
