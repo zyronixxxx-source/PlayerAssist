@@ -87,13 +87,14 @@ public final class CombatModeController {
 
         Player target = attackTarget;
         float healthNow = target.getHealth() + target.getAbsorptionAmount();
-        boolean healthDropped = healthNow < healthBefore - 0.001f;
-        // hurtTime is reset by a confirmed hit, but can already be at its
-        // maximum when the next legitimate hit lands. Requiring it to be
-        // strictly greater than the snapshot incorrectly rejects that hit.
-        boolean hurtStatePresent = target.hurtTime > 0;
-        boolean hurtStateAdvanced = target.hurtTime > hurtTimeBefore;
-        if (healthDropped && (hurtStatePresent || hurtStateAdvanced)) {
+        // Remote player health is not reliably synchronized to the client in
+        // multiplayer. Requiring a health decrease here silently blocks every
+        // placement on many servers. The replicated hurt animation is the
+        // client-visible confirmation signal: it must start or reset after
+        // the pre-attack snapshot.
+        boolean hurtConfirmed = target.hurtTime > 0
+                && (hurtTimeBefore == 0 || target.hurtTime > hurtTimeBefore);
+        if (hurtConfirmed) {
             clearPending();
             System.out.println("[MOLEFIGHT] Damage confirmed; dispatching "
                     + selectedMode(mc.player));
@@ -104,8 +105,8 @@ public final class CombatModeController {
 
         if (++confirmationTicks >= HIT_CONFIRMATION_TIMEOUT) {
             System.out.println("[MOLEFIGHT] Attack not confirmed; no placement triggered"
-                    + " (healthBefore=" + healthBefore + ", healthNow=" + healthNow
-                    + ", hurtBefore=" + hurtTimeBefore + ", hurtNow=" + target.hurtTime + ")");
+                    + " (hurtBefore=" + hurtTimeBefore + ", hurtNow=" + target.hurtTime
+                    + ", healthBefore=" + healthBefore + ", healthNow=" + healthNow + ")");
             clearPending();
         }
     }
