@@ -5,7 +5,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 
 /** Registers only MOLEFIGHT's two supported combat modules. */
 public final class AutoWebClient implements ClientModInitializer {
@@ -13,18 +12,20 @@ public final class AutoWebClient implements ClientModInitializer {
     private static KeyMapping hitWebToggle;
     private static KeyMapping plateWebToggle;
 
-    public static void setHitWebEnabled(boolean enabled) {
+    /** Both engines share one master enable; inventory selects which engine may run. */
+    private static void setCombatEnabled(boolean enabled) {
         AutoWebConfig.enabled = enabled;
-        if (enabled) MoleFightConfig.enabled = false;
+        MoleFightConfig.enabled = enabled;
         AutoWebConfig.save();
         MoleFightConfig.save();
     }
 
+    public static void setHitWebEnabled(boolean enabled) {
+        setCombatEnabled(enabled);
+    }
+
     public static void setPlateWebEnabled(boolean enabled) {
-        MoleFightConfig.enabled = enabled;
-        if (enabled) AutoWebConfig.enabled = false;
-        MoleFightConfig.save();
-        AutoWebConfig.save();
+        setCombatEnabled(enabled);
     }
 
     public static void syncKeyMappings() {
@@ -38,10 +39,12 @@ public final class AutoWebClient implements ClientModInitializer {
         AutoWebConfig.load();
         MoleFightConfig.load();
 
-        if (AutoWebConfig.enabled && MoleFightConfig.enabled) {
-            MoleFightConfig.enabled = false;
-            MoleFightConfig.save();
-        }
+        // Treat either legacy module toggle as the shared combat master switch.
+        boolean combatEnabled = AutoWebConfig.enabled || MoleFightConfig.enabled;
+        AutoWebConfig.enabled = combatEnabled;
+        MoleFightConfig.enabled = combatEnabled;
+        AutoWebConfig.save();
+        MoleFightConfig.save();
 
         AutoWebEngine.register();
         MoleFightEngine.register();
@@ -58,9 +61,9 @@ public final class AutoWebClient implements ClientModInitializer {
             while (menuKey.consumeClick()) {
                 client.gui.setScreen(client.gui.screen() instanceof MoleFightScreen ? null : new MoleFightScreen());
             }
-            while (hitWebToggle.consumeClick()) setHitWebEnabled(!AutoWebConfig.enabled);
-            while (plateWebToggle.consumeClick()) setPlateWebEnabled(!MoleFightConfig.enabled);
+            while (hitWebToggle.consumeClick()) setCombatEnabled(!CombatModeController.isEnabled());
+            while (plateWebToggle.consumeClick()) setCombatEnabled(!CombatModeController.isEnabled());
         });
-        System.out.println("[MOLEFIGHT] Loaded: Auto HitWeb + Auto PlateWeb. F4 opens the menu.");
+        System.out.println("[MOLEFIGHT] Loaded: inventory-selected Auto HitWeb + Auto PlateWeb. F4 opens the menu.");
     }
 }
