@@ -1,19 +1,28 @@
-# AutoWeb (Minecraft 26.2)
+# MOLEFIGHT (Minecraft 26.2)
 
-Standalone Fabric client mod. Press **F4** for settings.
+Fabric client mod for two inventory-selected combat placement modes. Press **F4** to open settings.
 
-- Trigger is attack-hit hook only; no proximity trigger and no hold-to-place.
-- Searches only hotbar slots 1–9; does nothing when no cobweb is present.
-- Settings: Feet/Head placement, Visible/Silent rotation mode, delay, range.
-- Config stored at `config/autoweb.properties`.
+## Combat behaviour
 
-Build with Java 25 and Gradle 9.6.1: `gradle clean build`.
+- One shared enable switch controls both placement engines.
+- If a pressure plate is present in hotbar slots 1–9, the controller selects **PlateWeb only**.
+- If no pressure plate is present, the controller selects **HitWeb only**.
+- The selected engine still requires its own placement items; missing cobwebs or pressure plates cause a safe no-op.
+- HitWeb prioritizes a valid visible HeadWeb placement and uses FeetWeb only as fallback.
+- PlateWeb waits for client-observed target health/absorption loss or a newly advanced hurt-time state before beginning its sequence.
+- Camera movement is visible only. No silent or packet-only rotation is implemented.
+- TriggerBot and ShieldBreaker are not registered as active modules.
 
-Note: the initial implementation is a prototype. Actual successful hit confirmation is client-side attack-hook based; server acceptance, placement geometry, and silent/replay rotation require in-game verification. The Silent option currently uses a short local rotation window and is not yet a packet-silent implementation.
+## Hit confirmation limitation
 
+The confirmation is inferred from client-observed target health/absorption or hurt-time changes after the attack hook. It is not an authoritative server acknowledgement and must be tested on the intended server and Minecraft version.
 
-Combined Hit Web build: F4 opens a black two-module menu for Hit Web and Pressure Plate Hit Web. Default toggles: G and H.
+## Build
 
-Build retry after updating 26.2 input-event handling.
+Use Java 25 and Gradle 9.6.1:
 
-Module toggle keys can be cycled in each module's settings page (G/J/K key codes).
+```sh
+gradle --no-daemon clean build
+```
+
+The mod targets Fabric for Minecraft 26.2. Compilation does not replace in-game testing of hit timing, raycast geometry, placement acceptance, or camera restoration.
