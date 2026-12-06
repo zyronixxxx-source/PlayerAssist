@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.PressurePlateBlock;
 
 /** Chooses one web mode and only dispatches after a client-observed hit confirmation. */
@@ -40,6 +42,11 @@ public final class CombatModeController {
 
     public static boolean isEnabled() { return AutoWebConfig.enabled || MoleFightConfig.enabled; }
 
+    /** Accept conventional melee weapons; ranged tools never arm a web sequence. */
+    public static boolean isMeleeWeapon(ItemStack stack) {
+        return stack != null && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES));
+    }
+
     public static void setEnabled(boolean enabled) {
         AutoWebConfig.enabled = enabled;
         MoleFightConfig.enabled = enabled;
@@ -53,7 +60,7 @@ public final class CombatModeController {
         Minecraft mc = Minecraft.getInstance();
         if (!isEnabled() || mc.player == null || target == null || target == mc.player
                 || !target.isAlive() || awaitingConfirmation) return;
-        if (!mc.player.getMainHandItem().is(net.minecraft.tags.ItemTags.SWORDS)
+        if (!isMeleeWeapon(mc.player.getMainHandItem())
                 || mc.player.distanceTo(target) > 4.5f) return;
         attackTarget = target;
         healthBefore = target.getHealth() + target.getAbsorptionAmount();
@@ -77,8 +84,10 @@ public final class CombatModeController {
         Player target = attackTarget;
         float healthNow = target.getHealth() + target.getAbsorptionAmount();
         boolean healthDropped = healthNow < healthBefore - 0.001f;
-        boolean hurtStateAdvanced = target.hurtTime > hurtTimeBefore;
-        if (healthDropped || (hurtStateAdvanced && target.hurtTime > 0)) {
+        boolean hurtStateAdvanced = target.hurtTime > hurtTimeBefore && target.hurtTime > 0;
+        // Require both independent client-side signals. Health loss alone can be
+        // caused by unrelated fall/fire damage during the confirmation window.
+        if (healthDropped && hurtStateAdvanced) {
             clearPending();
             if (selectedMode(mc.player) == Mode.PLATE_WEB) MoleFightEngine.onPlayerHit(target);
             else AutoWebEngine.onPlayerHit(target);
