@@ -10,7 +10,7 @@ This branch focuses the active client on Auto HitWeb and Auto PlateWeb.
 - Made PlateWeb a strict staged flow: aim at support, place pressure plate, confirm pressure plate, calculate a fresh top-face aim, aim again, place cobweb, confirm cobweb.
 - Corrected the PlateWeb cobweb hit point to the actual pressure-plate top surface (0.0625 block units above its base), rather than the full-block top.
 - Added cancellation cleanup that restores the previous hotbar slot and, when enabled, the previous camera view.
-- Added a sword-only activation gate and target range check to PlateWeb.
+- Added sword-and-axe activation gates and target range checks to both placement modes.
 - Reduced the active MOLEFIGHT dashboard to Auto HitWeb and Auto PlateWeb; legacy TriggerBot and ShieldBreaker engines are no longer registered.
 
 ## Verification
