@@ -11,6 +11,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.PressurePlateBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -226,7 +227,7 @@ public final class MoleFightEngine {
             serverPlateConfirmed = state.getBlock() instanceof PressurePlateBlock;
             serverPlateRejected = !serverPlateConfirmed;
         } else if (phase == 6 && lockedPlatePos.above().equals(pos)) {
-            serverWebConfirmed = state.is(Items.COBWEB.getBlock());
+            serverWebConfirmed = state.is(Blocks.COBWEB);
             serverWebRejected = !serverWebConfirmed;
         }
     }

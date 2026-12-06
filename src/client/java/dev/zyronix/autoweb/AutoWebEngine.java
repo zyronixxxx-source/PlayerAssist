@@ -27,7 +27,7 @@ public final class AutoWebEngine {
     private static final int AIMING = 1;
     private static final int CONFIRMING = 2;
     private static final int RESTORING = 3;
-    private static final int CONFIRMATION_TIMEOUT_TICKS = 8;
+    private static final int CONFIRMATION_TIMEOUT_TICKS = 20;
     private static final Direction[] HORIZONTAL = {
             Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST
     };
@@ -389,7 +389,7 @@ public final class AutoWebEngine {
             finish(mc, "completed");
             return;
         }
-        if (serverPlacementRejected || ++confirmationTicks >= 20) {
+        if (serverPlacementRejected || ++confirmationTicks >= CONFIRMATION_TIMEOUT_TICKS) {
             finish(mc, "server did not confirm cobweb placement; no retry sent");
         }
     }
