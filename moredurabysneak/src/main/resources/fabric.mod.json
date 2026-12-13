@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "moredurabysneak",
+  "version": "${version}",
+  "name": "moredurabysneak",
+  "description": "Single-player-only target detection test. Does not automate attacks or operate in multiplayer.",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.moredurabysneak.MoreDurabySneakClient"] },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
