@@ -36,7 +36,9 @@ final class PlacementPlanner {
                           double width, double reach, boolean pathFallback) {
         Set<BlockPos> cells = new LinkedHashSet<>();
         if (path.outcome() == Ballistics.Outcome.LANDED) {
-            addFootprint(cells, path.last().pos(), width);
+            // Without interception, only the exact predicted landing block is ever targeted.
+            if (pathFallback) addFootprint(cells, path.last().pos(), width);
+            else cells.add(landingCell(path));
         }
         if (pathFallback) {
             // Latest points of the flight first: they are closest to the landing spot.
@@ -51,6 +53,12 @@ final class PlacementPlanner {
             if (placement != null) return placement;
         }
         return null;
+    }
+
+    /** The block space the target's feet are predicted to land in. */
+    static BlockPos landingCell(Ballistics.Trajectory path) {
+        Ballistics.Vec p = path.last().pos();
+        return BlockPos.containing(p.x(), p.y() + 0.01, p.z());
     }
 
     /** The centre cell first, then any other cell the hitbox overlaps. */

@@ -1,6 +1,6 @@
 package com.webmaster.sim;
 
-/** Damped, speed-limited yaw/pitch interpolation, advanced once per client tick. */
+/** Damped, speed-limited yaw/pitch interpolation, advanced once per rendered frame. */
 public final class RotationController {
     private float yawVelocity;
     private float pitchVelocity;
@@ -13,29 +13,44 @@ public final class RotationController {
     }
 
     /**
-     * @param speed      maximum degrees turned per tick
-     * @param smoothness 0 = instant acceleration, towards 1 = heavier easing
+     * Critically damped ease towards the target: accelerates gently, slows into the aim point and
+     * does not overshoot. Frame-rate independent, and yaw and pitch arrive together.
+     *
+     * @param maxSpeed   degrees per second
+     * @param smoothTime seconds; larger is softer
+     * @param dt         seconds since the previous call
      */
-    public Angles step(float yaw, float pitch, float targetYaw, float targetPitch,
-                       float speed, float smoothness) {
-        float dYaw = wrap(targetYaw - yaw);
-        float dPitch = targetPitch - pitch;
-        float dist = (float) Math.hypot(dYaw, dPitch);
-        float scale = dist > speed ? speed / dist : 1.0f;
-        float blend = 1.0f - Math.max(0.0f, Math.min(0.9f, smoothness));
+    public Angles smooth(float yaw, float pitch, float targetYaw, float targetPitch,
+                         float maxSpeed, float smoothTime, float dt) {
+        float omega = 2.0f / smoothTime;
+        float x = omega * dt;
+        float decay = 1.0f / (1.0f + x + 0.48f * x * x + 0.235f * x * x * x);
 
-        yawVelocity += (dYaw * scale - yawVelocity) * blend;
-        pitchVelocity += (dPitch * scale - pitchVelocity) * blend;
-        yawVelocity = noOvershoot(yawVelocity, dYaw);
-        pitchVelocity = noOvershoot(pitchVelocity, dPitch);
+        float toYaw = wrap(targetYaw - yaw);
+        float toPitch = targetPitch - pitch;
+        float changeYaw = -toYaw;
+        float changePitch = -toPitch;
+        float dist = (float) Math.hypot(changeYaw, changePitch);
+        float limit = maxSpeed * smoothTime;
+        if (dist > limit) {
+            changeYaw *= limit / dist;
+            changePitch *= limit / dist;
+        }
 
-        float newPitch = Math.max(-90.0f, Math.min(90.0f, pitch + pitchVelocity));
-        return new Angles(yaw + yawVelocity, newPitch);
-    }
+        float tempYaw = (yawVelocity + omega * changeYaw) * dt;
+        float tempPitch = (pitchVelocity + omega * changePitch) * dt;
+        yawVelocity = (yawVelocity - omega * tempYaw) * decay;
+        pitchVelocity = (pitchVelocity - omega * tempPitch) * decay;
+        float moveYaw = -changeYaw + (changeYaw + tempYaw) * decay;
+        float movePitch = -changePitch + (changePitch + tempPitch) * decay;
 
-    private static float noOvershoot(float velocity, float delta) {
-        if (velocity * delta > 0 && Math.abs(velocity) > Math.abs(delta)) return delta;
-        return velocity;
+        // Never travel past the target.
+        if (toYaw * (moveYaw - toYaw) + toPitch * (movePitch - toPitch) > 0) {
+            moveYaw = toYaw;
+            movePitch = toPitch;
+            reset();
+        }
+        return new Angles(yaw + moveYaw, Math.max(-90.0f, Math.min(90.0f, pitch + movePitch)));
     }
 
     public static float wrap(float degrees) {

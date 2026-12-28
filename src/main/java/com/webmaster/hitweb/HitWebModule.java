@@ -28,15 +28,14 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class HitWebModule extends Module {
-    private final Slider rotationSpeed = add(new Slider("rotationSpeed", "Rotation speed (deg/tick)", 120, 5, 180, 5));
-    private final Slider smoothness = add(new Slider("smoothness", "Smoothness", 0.05, 0, 0.85, 0.05));
-    private final Slider snapAngle = add(new Slider("snapAngle", "Snap angle (deg)", 15, 0, 45, 1));
+    private final Slider rotationSpeed = add(new Slider("turnSpeed", "Rotation speed (max deg/tick)", 25, 5, 90, 5));
+    private final Slider smoothness = add(new Slider("turnSmoothing", "Smoothness", 0.40, 0, 0.85, 0.05));
     private final Toggle lockAim = add(new Toggle("lockAim", "Lock aim (ignore mouse)", true));
     private final Toggle pingComp = add(new Toggle("pingComp", "Ping compensation", true));
     private final Toggle autoCalibrate = add(new Toggle("autoCalibrate", "Auto-learn knockback", true));
     private final Slider predictionTicks = add(new Slider("predictionTicks", "Max prediction ticks", 30, 10, 60, 1));
     private final Slider maxReach = add(new Slider("maxReach", "Max reach", 4.5, 2.5, 6.0, 0.1));
-    private final Toggle pathFallback = add(new Toggle("pathFallback", "Intercept along flight path", true));
+    private final Toggle pathFallback = add(new Toggle("interceptPath", "Intercept along flight path", false));
     private final Toggle requireConfirm = add(new Toggle("requireHitConfirm", "Wait for server hit", true));
     private final Toggle liveCorrection = add(new Toggle("liveCorrection", "Live correction", true));
     private final Toggle swapBack = add(new Toggle("swapBack", "Swap back", true));
@@ -54,6 +53,7 @@ public final class HitWebModule extends Module {
     private String status = "idle";
     private int statusTicks;
     private int placeCooldown;
+    private long lastFrame;
     private double learnedScale = 1.0;
 
     /** State of one tracked hit. */
@@ -76,6 +76,7 @@ public final class HitWebModule extends Module {
         int sampleAge;
         boolean blocked;
         RotationController.Angles aim; // last rotation we commanded
+        Vec3 aimPoint;           // where the crosshair is heading
         PlacementPlanner.Placement placement;
         int attempts;
     }
@@ -254,8 +255,16 @@ public final class HitWebModule extends Module {
                 j.width, reach, pathFallback.value);
         if (next == null) {
             j.placement = null;
-            status("no reachable placement");
-            return; // the player may still move into reach
+            // Still look at the predicted block; the player may step into reach.
+            if (j.path.outcome() == Ballistics.Outcome.LANDED) {
+                BlockPos cell = PlacementPlanner.landingCell(j.path);
+                j.aimPoint = new Vec3(cell.getX() + 0.5, j.path.last().pos().y(), cell.getZ() + 0.5);
+                status("predicted block out of reach");
+            } else {
+                j.aimPoint = null;
+                status("no landing predicted");
+            }
+            return;
         }
         if (j.placement == null || !j.placement.cell().equals(next.cell())) j.placement = next;
         else {
@@ -263,6 +272,7 @@ public final class HitWebModule extends Module {
                     PlacementPlanner.forCell(j.level, player, j.placement.cell(), reach);
             j.placement = fresh != null ? fresh : next;
         }
+        j.aimPoint = j.placement.aim();
         if (debug.value) preview(j);
 
         if (lockAim.value && j.aim != null) {
@@ -272,6 +282,7 @@ public final class HitWebModule extends Module {
 
         // 1) If the rotation the server already has points at the face, place now.
         if ((!requireConfirm.value || j.confirmed) && placeCooldown == 0
+                && onAim(player, j.placement.aim())
                 && !player.isUsingItem() && !client.gameMode.isDestroying()) {
             Vec3 eye = player.getEyePosition();
             Vec3 look = Vec3.directionFromRotation(player.getXRot(), player.getYRot());
@@ -294,18 +305,33 @@ public final class HitWebModule extends Module {
             }
         }
 
-        // 2) Otherwise turn towards it; the new angles go out with this tick's movement packet.
-        RotationController.Angles want = RotationController.lookAt(
-                vec(player.getEyePosition()), vec(j.placement.aim()));
-        RotationController.Angles now = rotation.step(player.getYRot(), player.getXRot(),
-                want.yaw(), want.pitch(), (float) rotationSpeed.get(), (float) smoothness.get());
+    }
+
+    /** Runs every rendered frame so the crosshair glides instead of stepping 20 times a second. */
+    public void frame(Minecraft client) {
+        long time = System.nanoTime();
+        float dt = Math.min(0.05f, (time - lastFrame) / 1.0e9f);
+        lastFrame = time;
+        LocalPlayer player = client.player;
+        Job j = job;
+        if (player == null || j == null || j.aimPoint == null || !isEnabled()
+                || client.gui.screen() != null || client.level != j.level || dt <= 0) return;
+
+        float yaw = lockAim.value && j.aim != null ? j.aim.yaw() : player.getYRot();
+        float pitch = lockAim.value && j.aim != null ? j.aim.pitch() : player.getXRot();
+        RotationController.Angles want = RotationController.lookAt(vec(player.getEyePosition()), vec(j.aimPoint));
+        j.aim = rotation.smooth(yaw, pitch, want.yaw(), want.pitch(),
+                (float) rotationSpeed.get() * 20,
+                0.04f + (float) smoothness.get() * 0.16f, dt);
+        player.setYRot(j.aim.yaw());
+        player.setXRot(j.aim.pitch());
+    }
+
+    /** True once the crosshair has settled on the aim point. */
+    private static boolean onAim(LocalPlayer player, Vec3 point) {
+        RotationController.Angles want = RotationController.lookAt(vec(player.getEyePosition()), vec(point));
         float yawLeft = RotationController.wrap(want.yaw() - player.getYRot());
-        if (Math.hypot(yawLeft, want.pitch() - player.getXRot()) <= snapAngle.get()) {
-            now = new RotationController.Angles(player.getYRot() + yawLeft, want.pitch());
-        }
-        j.aim = now;
-        player.setYRot(now.yaw());
-        player.setXRot(now.pitch());
+        return Math.hypot(yawLeft, want.pitch() - player.getXRot()) <= 4;
     }
 
     private static int confirmWindow(Minecraft client, LocalPlayer player) {

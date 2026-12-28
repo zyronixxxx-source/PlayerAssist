@@ -30,8 +30,8 @@ Put the jar in `mods/` with Fabric Loader and Fabric API for 26.2.
    friction while grounded), with voxel collision.
 4. `PlacementPlanner` picks the landing cell, or a reachable cell on the flight path, plus a
    visible face to click.
-5. At each tick start: if your current rotation hits that face, swap and use; otherwise rotate.
-   Placing therefore happens at least one tick after the server has the new rotation.
+5. Every frame the view eases towards the predicted landing block. At each tick start, once the
+   crosshair is within 4 degrees and on that face, the web is swapped in and placed.
 6. Each server position update refits the launch velocity (least squares) and re-simulates from
    that position. The fitted knockback strength is remembered for the next hit until restart.
 
