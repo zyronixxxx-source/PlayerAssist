@@ -1,6 +1,6 @@
 # WebMaster (Minecraft 26.2, Fabric, client-side)
 
-**F4** opens the ClickGUI. Left-click the HitWeb card to toggle it; right-click it (or press +) for settings.
+**F4** opens the ClickGUI. **F6** toggles HitWeb. Left-click the HitWeb card to toggle it; right-click it (or press +) for settings.
 HitWeb starts disabled. Settings are saved to `config/webmaster.json`.
 
 Automated aim and placement is against the rules of most multiplayer servers. Use it in your own
@@ -23,7 +23,7 @@ Put the jar in `mods/` with Fabric Loader and Fabric API for 26.2.
 ## How a hit is processed
 
 1. `AttackEntityCallback` fires before the attack packet. Guards: cobweb in hotbar, target not
-   invulnerable, blocking, swimming, riding or gliding.
+   invulnerable, already in a cobweb, blocking, swimming, riding or gliding.
 2. Base knockback 0.4 away from you, plus 0.5 for a charged sprint hit and 0.5 per Knockback level
    along your yaw. Netherite resistance is subtracted.
 3. `Ballistics.simulate` steps gravity 0.08, vertical drag 0.98, horizontal drag 0.91 (x block

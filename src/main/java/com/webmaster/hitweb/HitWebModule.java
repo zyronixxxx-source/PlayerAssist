@@ -21,6 +21,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -119,6 +121,10 @@ public final class HitWebModule extends Module {
             status("no cobweb in hotbar");
             return;
         }
+        if (inCobweb(client.level, target)) {
+            cancel("target already in a web");
+            return;
+        }
         if (target.hurtTime > 0) return; // still invulnerable, this hit gives no knockback
         if (target.isBlocking()) { status("target is blocking"); return; }
         if (target.isInWater() || target.isInLava() || target.isPassenger() || target.isFallFlying()) {
@@ -183,6 +189,17 @@ public final class HitWebModule extends Module {
         return EnchantmentHelper.getItemEnchantmentLevel(holder, player.getMainHandItem());
     }
 
+    /** True if any part of the hitbox overlaps a cobweb block. */
+    private static boolean inCobweb(ClientLevel level, LivingEntity target) {
+        AABB box = target.getBoundingBox().deflate(1.0e-5);
+        for (BlockPos pos : BlockPos.betweenClosed(
+                BlockPos.containing(box.minX, box.minY, box.minZ),
+                BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+            if (level.getBlockState(pos).is(Blocks.COBWEB)) return true;
+        }
+        return false;
+    }
+
     /** Remote attributes are not always synced, so netherite armour is also counted directly. */
     private static double resistance(LivingEntity target) {
         double armour = 0;
@@ -215,6 +232,7 @@ public final class HitWebModule extends Module {
         if (client.level != j.level || !player.isAlive()) { cancel("world changed or you died"); return; }
         if (j.target.isRemoved() || !j.target.isAlive()) { cancel("target gone"); return; }
         if (player.distanceTo(j.target) > leaveRange.get()) { cancel("target out of range"); return; }
+        if (inCobweb(j.level, j.target)) { cancel("target already in a web"); return; }
         int slot = HotbarHelper.findCobweb(player);
         if (slot < 0) { cancel("cobweb gone"); return; }
 

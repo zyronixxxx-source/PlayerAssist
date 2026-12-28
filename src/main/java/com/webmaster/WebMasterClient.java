@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import org.lwjgl.glfw.GLFW;
@@ -28,6 +29,9 @@ public final class WebMasterClient implements ClientModInitializer {
         KeyMapping guiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.webmaster.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F4, category));
 
+        KeyMapping hitWebKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.webmaster.hitweb", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6, category));
+
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             while (guiKey.consumeClick()) {
                 // F3+F4 is the vanilla game mode switcher.
@@ -35,6 +39,15 @@ public final class WebMasterClient implements ClientModInitializer {
                 if (!f3 && client.gui.screen() == null) {
                     client.gui.setScreen(new ClickGuiScreen(manager, guiKey));
                 }
+            }
+            while (hitWebKey.consumeClick()) {
+                if (client.player == null || client.gui.screen() != null) continue;
+                // F3+F6 belongs to the vanilla debug keys.
+                if (InputConstants.isKeyDown(client.getWindow(), GLFW.GLFW_KEY_F3)) continue;
+                hitWeb.setEnabled(!hitWeb.isEnabled());
+                manager.save();
+                client.player.sendOverlayMessage(
+                        Component.literal("HitWeb: " + (hitWeb.isEnabled() ? "ON" : "OFF")));
             }
             hitWeb.tick(client);
         });
