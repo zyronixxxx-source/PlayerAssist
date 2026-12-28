@@ -8,9 +8,8 @@ worlds or where it is allowed.
 
 ## Status
 
-The physics and rotation code (`sim/`) was compiled and tested. The Minecraft-facing code has **not**
-been compiled: the environment it was written in could not download Minecraft or Fabric.
-If the build fails, send the error log back.
+The project builds with GitHub Actions. The physics and rotation code (`sim/`) has tests;
+in-game behaviour has not been tested by the author.
 
 ## Build
 
@@ -33,7 +32,8 @@ Put the jar in `mods/` with Fabric Loader and Fabric API for 26.2.
    visible face to click.
 5. At each tick start: if your current rotation hits that face, swap and use; otherwise rotate.
    Placing therefore happens at least one tick after the server has the new rotation.
-6. Each server position update re-anchors the prediction.
+6. Each server position update refits the launch velocity (least squares) and re-simulates from
+   that position. The fitted knockback strength is remembered for the next hit until restart.
 
 ## 26.x names used
 

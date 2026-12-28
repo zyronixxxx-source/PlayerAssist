@@ -4,6 +4,7 @@ import com.webmaster.module.Module;
 import com.webmaster.module.Setting.Slider;
 import com.webmaster.module.Setting.Toggle;
 import com.webmaster.sim.Ballistics;
+import com.webmaster.sim.KnockbackFit;
 import com.webmaster.sim.RotationController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -25,8 +26,12 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class HitWebModule extends Module {
-    private final Slider rotationSpeed = add(new Slider("rotationSpeed", "Rotation speed (deg/tick)", 60, 5, 180, 5));
-    private final Slider smoothness = add(new Slider("smoothness", "Smoothness", 0.20, 0, 0.85, 0.05));
+    private final Slider rotationSpeed = add(new Slider("rotationSpeed", "Rotation speed (deg/tick)", 120, 5, 180, 5));
+    private final Slider smoothness = add(new Slider("smoothness", "Smoothness", 0.05, 0, 0.85, 0.05));
+    private final Slider snapAngle = add(new Slider("snapAngle", "Snap angle (deg)", 15, 0, 45, 1));
+    private final Toggle lockAim = add(new Toggle("lockAim", "Lock aim (ignore mouse)", true));
+    private final Toggle pingComp = add(new Toggle("pingComp", "Ping compensation", true));
+    private final Toggle autoCalibrate = add(new Toggle("autoCalibrate", "Auto-learn knockback", true));
     private final Slider predictionTicks = add(new Slider("predictionTicks", "Max prediction ticks", 30, 10, 60, 1));
     private final Slider maxReach = add(new Slider("maxReach", "Max reach", 4.5, 2.5, 6.0, 0.1));
     private final Toggle pathFallback = add(new Toggle("pathFallback", "Intercept along flight path", true));
@@ -46,6 +51,7 @@ public final class HitWebModule extends Module {
     private String status = "idle";
     private int statusTicks;
     private int placeCooldown;
+    private double learnedScale = 1.0;
 
     /** State of one tracked hit. */
     private static final class Job {
@@ -60,7 +66,13 @@ public final class HitWebModule extends Module {
         boolean confirmed;
         boolean leftGround;
         Ballistics.Vec lastServerPos;
-        boolean anchored;   // path.steps(0) is the previous server position
+        Ballistics.Vec start;    // server position when hit
+        Ballistics.Vec vanilla;  // unscaled modelled launch velocity
+        KnockbackFit fit;
+        int sampleTime;          // estimated ticks since launch of the last sample
+        int sampleAge;
+        boolean blocked;
+        RotationController.Angles aim; // last rotation we commanded
         PlacementPlanner.Placement placement;
         int attempts;
     }
@@ -80,6 +92,7 @@ public final class HitWebModule extends Module {
     }
 
     private void cancel(String reason) {
+        if (job != null) calibrate(job);
         job = null;
         rotation.reset();
         status(reason);
@@ -143,8 +156,14 @@ public final class HitWebModule extends Module {
                     Math.sin(yaw), -Math.cos(yaw), onGround, resistance);
         }
 
-        Ballistics.Vec start = vec(target.position());
-        j.path = Ballistics.simulate(new LevelWorld(client.level, target), start, velocity, onGround,
+        j.start = j.lastServerPos;
+        j.vanilla = velocity;
+        if (autoCalibrate.value) {
+            velocity = new Ballistics.Vec(velocity.x() * learnedScale, velocity.y(), velocity.z() * learnedScale);
+        }
+        LevelWorld world = new LevelWorld(client.level, target);
+        j.fit = new KnockbackFit(velocity, onGround, world.friction(j.start));
+        j.path = Ballistics.simulate(world, j.start, velocity, onGround,
                 j.width, j.height, j.gravity, predictionTicks.asInt());
         job = j;
         rotation.reset();
@@ -203,7 +222,9 @@ public final class HitWebModule extends Module {
 
         double reach = Math.min(maxReach.get(), player.blockInteractionRange());
         // Keep the current aim while it is still a good choice, to avoid jitter.
-        PlacementPlanner.Placement next = PlacementPlanner.plan(j.level, player, j.path, j.index,
+        // The server-side target is about one round trip ahead of what our web will meet.
+        int lead = pingComp.value ? (int) Math.ceil(ping(client, player) / 50.0) : 0;
+        PlacementPlanner.Placement next = PlacementPlanner.plan(j.level, player, j.path, j.index + lead,
                 j.width, reach, pathFallback.value);
         if (next == null) {
             j.placement = null;
@@ -217,6 +238,11 @@ public final class HitWebModule extends Module {
             j.placement = fresh != null ? fresh : next;
         }
         if (debug.value) preview(j);
+
+        if (lockAim.value && j.aim != null) {
+            player.setYRot(j.aim.yaw());
+            player.setXRot(j.aim.pitch());
+        }
 
         // 1) If the rotation the server already has points at the face, place now.
         if ((!requireConfirm.value || j.confirmed) && placeCooldown == 0
@@ -244,22 +270,30 @@ public final class HitWebModule extends Module {
                 vec(player.getEyePosition()), vec(j.placement.aim()));
         RotationController.Angles now = rotation.step(player.getYRot(), player.getXRot(),
                 want.yaw(), want.pitch(), (float) rotationSpeed.get(), (float) smoothness.get());
+        float yawLeft = RotationController.wrap(want.yaw() - player.getYRot());
+        if (Math.hypot(yawLeft, want.pitch() - player.getXRot()) <= snapAngle.get()) {
+            now = new RotationController.Angles(player.getYRot() + yawLeft, want.pitch());
+        }
+        j.aim = now;
         player.setYRot(now.yaw());
         player.setXRot(now.pitch());
     }
 
     private static int confirmWindow(Minecraft client, LocalPlayer player) {
-        PlayerInfo info = client.getConnection() == null ? null
-                : client.getConnection().getPlayerInfo(player.getUUID());
-        int ping = info == null ? 0 : info.getLatency();
-        return 8 + Math.min(20, ping / 50);
+        return 8 + Math.min(20, ping(client, player) / 50);
     }
 
-    /** Re-anchors the path on each new server position. Returns false if the job ended. */
+    private static int ping(Minecraft client, LocalPlayer player) {
+        PlayerInfo info = client.getConnection() == null ? null
+                : client.getConnection().getPlayerInfo(player.getUUID());
+        return info == null ? 0 : info.getLatency();
+    }
+
+    /** Refits the launch velocity on each new server position. Returns false if the job ended. */
     private boolean updatePrediction(Minecraft client, Job j) {
         Ballistics.Vec observed = serverPos(j.target);
         boolean moved = observed.distSq(j.lastServerPos) > 1.0e-4;
-        double rise = observed.y() - j.path.steps().get(0).pos().y();
+        double rise = observed.y() - j.start.y();
         if (j.confirmed && (!j.target.onGround() || Math.abs(rise) > 0.15)) j.leftGround = true;
 
         if (j.leftGround && j.target.onGround() && j.confirmed) {
@@ -267,32 +301,41 @@ public final class HitWebModule extends Module {
             return false;
         }
         if (!moved) return true;
-        Ballistics.Vec previous = j.lastServerPos;
         j.lastServerPos = observed;
         if (!j.confirmed) return true; // movement before the knockback is the target walking
-
-        int previousIndex = j.index;
-        int k = j.path.closestIndex(observed, previousIndex);
-        j.index = k;
-        if (!liveCorrection.value) return true;
-
-        Ballistics.Step model = j.path.steps().get(k);
-        Ballistics.Vec velocity = model.velocity();
-        int span = k - previousIndex;
-        if (j.anchored && span > 0) {
-            // Correct horizontal velocity by the gap between measured and modelled average motion.
-            Ballistics.Vec measured = observed.sub(previous).scale(1.0 / span);
-            Ballistics.Vec expected = model.pos().sub(j.path.steps().get(previousIndex).pos()).scale(1.0 / span);
-            Ballistics.Vec error = measured.sub(expected).scale(0.5);
-            velocity = velocity.add(new Ballistics.Vec(error.x(), 0, error.z()));
+        if (!liveCorrection.value) {
+            j.index = j.path.closestIndex(observed, j.index);
+            return true;
         }
-        int remaining = Math.max(1, predictionTicks.asInt() - k);
-        Ballistics.Trajectory fresh = Ballistics.simulate(new LevelWorld(j.level, j.target), observed,
-                velocity, false, j.width, j.height, j.gravity, remaining);
-        j.path = fresh;
+
+        // Time since launch: from height for the first sample, then by counting our own ticks.
+        int t = j.sampleTime == 0
+                ? KnockbackFit.timeByHeight(j.path, observed.y())
+                : j.sampleTime + Math.max(1, j.age - j.sampleAge);
+        j.sampleTime = t;
+        j.sampleAge = j.age;
+
+        LevelWorld world = new LevelWorld(j.level, j.target);
+        Ballistics.Vec offset = observed.sub(j.start);
+        // A wall breaks the free-flight formula, so stop learning once the path has hit one.
+        if (!j.blocked) j.fit.add(t, offset);
+        Ballistics.Vec velocity = j.fit.velocityAt(t, j.gravity);
+        int remaining = Math.max(1, predictionTicks.asInt() - t);
+        j.path = Ballistics.simulate(world, observed, velocity, false, j.width, j.height, j.gravity, remaining);
         j.index = 0;
-        j.anchored = true;
+        j.blocked |= j.path.steps().stream().skip(1)
+                .anyMatch(step -> step.velocity().x() == 0 && step.velocity().z() == 0);
         return true;
+    }
+
+    /** Remembers how this server's knockback compares with vanilla, for the next first guess. */
+    private void calibrate(Job j) {
+        if (!autoCalibrate.value || j.fit.samples() < 2 || j.blocked) return;
+        double modelled = Math.hypot(j.vanilla.x(), j.vanilla.z());
+        if (modelled < 0.1) return;
+        Ballistics.Vec fitted = j.fit.velocity();
+        double ratio = Math.max(0.6, Math.min(1.6, Math.hypot(fitted.x(), fitted.z()) / modelled));
+        learnedScale = 0.7 * learnedScale + 0.3 * ratio;
     }
 
     /** Latest position the server sent, without the client's render interpolation lag. */
