@@ -48,6 +48,7 @@ public final class HitWebModule extends Module {
     private final HotbarHelper hotbar = new HotbarHelper();
     private final RotationController rotation = new RotationController();
     private Job job;
+    private Job watched; // already webbed; still observed to learn the knockback strength
     private String status = "idle";
     private int statusTicks;
     private int placeCooldown;
@@ -101,6 +102,7 @@ public final class HitWebModule extends Module {
     @Override
     protected void onDisable() {
         job = null;
+        watched = null;
         rotation.reset();
     }
 
@@ -125,6 +127,10 @@ public final class HitWebModule extends Module {
         }
         if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return;
 
+        if (watched != null) {
+            calibrate(watched);
+            watched = null;
+        }
         Job j = new Job();
         j.target = target;
         j.level = client.level;
@@ -196,11 +202,13 @@ public final class HitWebModule extends Module {
         LocalPlayer player = client.player;
         if (player == null || client.level == null) {
             job = null;
+            watched = null;
             hotbar.forget();
             return;
         }
         hotbar.tick(player);
 
+        watch(client);
         Job j = job;
         if (j == null || !isEnabled()) return;
         if (client.gui.screen() != null) { cancel("screen opened"); return; }
@@ -257,7 +265,10 @@ public final class HitWebModule extends Module {
                 placeCooldown = 4;
                 if (placed) {
                     BlockPos c = j.placement.cell();
-                    cancel("placed at " + c.getX() + " " + c.getY() + " " + c.getZ() + " after " + j.age + "t");
+                    status("placed at " + c.getX() + " " + c.getY() + " " + c.getZ() + " after " + j.age + "t");
+                    watched = j;
+                    job = null;
+                    rotation.reset();
                 } else if (++j.attempts >= 3) {
                     cancel("placement rejected");
                 }
@@ -287,6 +298,32 @@ public final class HitWebModule extends Module {
         PlayerInfo info = client.getConnection() == null ? null
                 : client.getConnection().getPlayerInfo(player.getUUID());
         return info == null ? 0 : info.getLatency();
+    }
+
+    /** Keeps sampling a webbed target for a few ticks, then updates the learned knockback. */
+    private void watch(Minecraft client) {
+        Job w = watched;
+        if (w == null) return;
+        boolean gone = client.level != w.level || w.target.isRemoved();
+        if (!gone) {
+            w.age++;
+            if (w.target.hurtTime > 0) w.confirmed = true;
+            Ballistics.Vec observed = serverPos(w.target);
+            if (w.confirmed && observed.distSq(w.lastServerPos) > 1.0e-4) {
+                int t = w.sampleTime == 0
+                        ? KnockbackFit.timeByHeight(w.path, observed.y())
+                        : w.sampleTime + Math.max(1, w.age - w.sampleAge);
+                w.sampleTime = t;
+                w.sampleAge = w.age;
+                // Later samples may already be slowed by the web.
+                if (t <= 5) w.fit.add(t, observed.sub(w.start));
+            }
+            w.lastServerPos = observed;
+        }
+        if (gone || w.sampleTime >= 5 || w.age > 20) {
+            calibrate(w);
+            watched = null;
+        }
     }
 
     /** Refits the launch velocity on each new server position. Returns false if the job ended. */
@@ -330,7 +367,7 @@ public final class HitWebModule extends Module {
 
     /** Remembers how this server's knockback compares with vanilla, for the next first guess. */
     private void calibrate(Job j) {
-        if (!autoCalibrate.value || j.fit.samples() < 2 || j.blocked) return;
+        if (!autoCalibrate.value || j.fit.samples() < 1 || j.blocked) return;
         double modelled = Math.hypot(j.vanilla.x(), j.vanilla.z());
         if (modelled < 0.1) return;
         Ballistics.Vec fitted = j.fit.velocity();
